@@ -1,5 +1,3 @@
-import './styles.css';
-
 const STORAGE_FAVS = 'arcadedeck_favorites';
 const STORAGE_RECENT = 'arcadedeck_recent';
 const STORAGE_CUSTOM = 'arcadedeck_custom_games';
@@ -82,13 +80,11 @@ function getAllGames() {
 function sanitizeGameUrl(rawUrl) {
   if (!rawUrl || typeof rawUrl !== 'string') return null;
   const trimmed = rawUrl.trim();
-  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
-    return trimmed;
-  }
+  if (!trimmed || trimmed.startsWith('//')) return null;
   try {
-    const parsed = new URL(trimmed);
+    const parsed = new URL(trimmed, window.location.href);
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-      return parsed.href;
+      return trimmed;
     }
   } catch {
     return null;
@@ -580,7 +576,7 @@ async function init() {
   bindEvents();
 
   try {
-    const response = await fetch('/games.json');
+    const response = await fetch('./games.json');
     if (!response.ok) throw new Error('Failed to load games.json');
     const data = await response.json();
     state.catalog = Array.isArray(data.games) ? data.games : [];

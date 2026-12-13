@@ -9,12 +9,12 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig(() => {
   return {
+    base: './',
     plugins: [
       react(),
       tailwindcss(),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // Copies src/assets, games.json, and games/ into dist/ so relative URLs
+      // resolve identically in both raw static hosting and Vite production builds.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -23,10 +23,26 @@ export default defineConfig(() => {
             return;
           }
           const distDir = path.resolve(__dirname, 'dist');
+          if (!fs.existsSync(distDir)) {
+            return;
+          }
+
           const srcAssets = path.resolve(__dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
-          if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
+          if (fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+
+          const gamesDir = path.resolve(__dirname, 'games');
+          const distGamesDir = path.resolve(distDir, 'games');
+          if (fs.existsSync(gamesDir)) {
+            fs.cpSync(gamesDir, distGamesDir, {recursive: true, force: true});
+          }
+
+          const gamesJson = path.resolve(__dirname, 'games.json');
+          const distGamesJson = path.resolve(distDir, 'games.json');
+          if (fs.existsSync(gamesJson)) {
+            fs.copyFileSync(gamesJson, distGamesJson);
           }
         },
       },
