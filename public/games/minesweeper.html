@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minesweeper</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0f1419; color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      user-select: none;
+    }
+    .wrapper { display: flex; flex-direction: column; gap: 12px; align-items: center; max-width: 96vw; }
+    .hud {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; font-variant-numeric: tabular-nums; font-size: 13px; color: #cbd5e1;
+    }
+    .hud-group { display: flex; gap: 12px; align-items: center; }
+    .hud strong { color: #f8fafc; }
+    .btn {
+      background: #1e293b; color: #f8fafc; border: 1px solid #334155;
+      padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn.active { background: #f59e0b; color: #0f1419; border-color: #f59e0b; }
+    .board {
+      display: grid; gap: 3px; background: #182028; padding: 10px;
+      border: 1px solid #28333f; border-radius: 10px;
+    }
+    .tile {
+      width: 30px; height: 30px; border-radius: 4px; border: 1px solid #334155;
+      background: #24303d; color: #f8fafc; font-weight: 700; font-size: 14px;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .tile:hover:not(.open) { background: #2d3c4d; }
+    .tile.open { background: #121820; border-color: #1e293b; cursor: default; }
+    .tile.mine { background: #7f1d1d; border-color: #ef4444; }
+    .tile.flagged { color: #f59e0b; }
+    .status { font-size: 13px; color: #94a3b8; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="hud">
+      <div class="hud-group">
+        <span>Mines: <strong id="minesLeft">12</strong></span>
+        <span>Time: <strong id="timer">0s</strong></span>
+      </div>
+      <div class="hud-group">
+        <button class="btn" id="flagModeBtn" type="button">Mode: Dig</button>
+        <button class="btn" id="sizeBtn" type="button">Grid: 10×10</button>
+        <button class="btn" id="resetBtn" type="button">Reset</button>
+      </div>
+    </div>
+    <div class="board" id="board"></div>
+    <div class="status" id="status">Left-click to dig, right-click to place a flag.</div>
+  </div>
+
+  <script>
+    const boardEl = document.getElementById('board');
+    const minesLeftEl = document.getElementById('minesLeft');
+    const timerEl = document.getElementById('timer');
+    const flagModeBtn = document.getElementById('flagModeBtn');
+    const sizeBtn = document.getElementById('sizeBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const statusEl = document.getElementById('status');
+
+    const NUM_COLORS = ['', '#38bdf8', '#34d399', '#f87171', '#a78bfa', '#fbbf24', '#2dd4bf', '#e2e8f0', '#94a3b8'];
+    let size = 10;
+    let totalMines = 14;
+    let grid = [];
+    let firstClick = true;
+    let gameOver = false;
+    let flagMode = false;
+    let flags = 0;
+    let opened = 0;
+    let seconds = 0;
+    let timerId = null;
+
+    function startTimer() {
+      if (timerId) return;
+      timerId = setInterval(() => {
+        seconds++;
+        timerEl.textContent = seconds + 's';
+      }, 1000);
+    }
+
+    function stopTimer() {
+      clearInterval(timerId);
+      timerId = null;
+    }
+
+    function init() {
+      stopTimer();
+      firstClick = true;
+      gameOver = false;
+      flags = 0;
+      opened = 0;
+      seconds = 0;
+      timerEl.textContent = '0s';
+      minesLeftEl.textContent = String(totalMines);
+      statusEl.textContent = 'Left-click to dig, right-click to place a flag.';
+      grid = Array.from({ length: size }, (_, r) =>
+        Array.from({ length: size }, (_, c) => ({
+          r, c, mine: false, open: false, flagged: false, count: 0, el: null,
+        }))
+      );
+
+      boardEl.style.gridTemplateColumns = `repeat(${size}, 30px)`;
+      boardEl.innerHTML = '';
+
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'tile';
+          btn.addEventListener('click', () => handleTileClick(r, c));
+          btn.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            toggleFlag(r, c);
+          });
+          grid[r][c].el = btn;
+          boardEl.appendChild(btn);
+        }
+      }
+    }
+
+    function placeMines(safeR, safeC) {
+      let placed = 0;
+      while (placed < totalMines) {
+        const r = Math.floor(Math.random() * size);
+        const c = Math.floor(Math.random() * size);
+        if (grid[r][c].mine || (Math.abs(r - safeR) <= 1 && Math.abs(c - safeC) <= 1)) continue;
+        grid[r][c].mine = true;
+        placed++;
+      }
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (grid[r][c].mine) continue;
+          let count = 0;
+          for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              const nr = r + dr, nc = c + dc;
+              if (nr >= 0 && nr < size && nc >= 0 && nc < size && grid[nr][nc].mine) count++;
+            }
+          }
+          grid[r][c].count = count;
+        }
+      }
+    }
+
+    function toggleFlag(r, c) {
+      if (gameOver) return;
+      const cell = grid[r][c];
+      if (cell.open) return;
+      cell.flagged = !cell.flagged;
+      flags += cell.flagged ? 1 : -1;
+      cell.el.classList.toggle('flagged', cell.flagged);
+      cell.el.textContent = cell.flagged ? '⚑' : '';
+      minesLeftEl.textContent = String(totalMines - flags);
+    }
+
+    function reveal(r, c) {
+      const cell = grid[r][c];
+      if (cell.open || cell.flagged) return;
+      cell.open = true;
+      opened++;
+      cell.el.classList.add('open');
+
+      if (cell.mine) {
+        cell.el.classList.add('mine');
+        cell.el.textContent = '●';
+        return;
+      }
+
+      if (cell.count > 0) {
+        cell.el.textContent = String(cell.count);
+        cell.el.style.color = NUM_COLORS[cell.count];
+      } else {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < size && nc >= 0 && nc < size) reveal(nr, nc);
+          }
+        }
+      }
+    }
+
+    function handleTileClick(r, c) {
+      if (gameOver) return;
+      if (flagMode) { toggleFlag(r, c); return; }
+      const cell = grid[r][c];
+      if (cell.flagged || cell.open) return;
+
+      if (firstClick) {
+        firstClick = false;
+        placeMines(r, c);
+        startTimer();
+      }
+
+      if (cell.mine) {
+        gameOver = true;
+        stopTimer();
+        for (const row of grid) {
+          for (const item of row) {
+            if (item.mine) {
+              item.el.classList.add('open', 'mine');
+              item.el.textContent = '●';
+            }
+          }
+        }
+        statusEl.textContent = 'Boom! Hit a mine. Press Reset to try again.';
+        return;
+      }
+
+      reveal(r, c);
+      if (opened === size * size - totalMines) {
+        gameOver = true;
+        stopTimer();
+        statusEl.textContent = `Board cleared in ${seconds} seconds!`;
+      }
+    }
+
+    flagModeBtn.addEventListener('click', () => {
+      flagMode = !flagMode;
+      flagModeBtn.classList.toggle('active', flagMode);
+      flagModeBtn.textContent = flagMode ? 'Mode: Flag' : 'Mode: Dig';
+    });
+
+    sizeBtn.addEventListener('click', () => {
+      if (size === 10) { size = 12; totalMines = 22; sizeBtn.textContent = 'Grid: 12×12'; }
+      else { size = 10; totalMines = 14; sizeBtn.textContent = 'Grid: 10×10'; }
+      init();
+    });
+
+    resetBtn.addEventListener('click', init);
+    init();
+  </script>
+</body>
+</html>

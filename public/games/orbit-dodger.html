@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orbit Dodger</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0f1419; color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      user-select: none;
+    }
+    .hud {
+      width: 100%; max-width: 700px; padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-variant-numeric: tabular-nums; font-size: 14px; color: #cbd5e1;
+    }
+    .hud-group { display: flex; gap: 20px; align-items: center; }
+    .hud strong { color: #f8fafc; }
+    .btn {
+      background: #1e293b; color: #f8fafc; border: 1px solid #334155;
+      padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: #334155; }
+    .btn-primary {
+      background: #f59e0b; color: #0f1419; border-color: #f59e0b;
+      padding: 10px 22px; font-size: 14px; border-radius: 8px;
+    }
+    .btn-primary:hover { background: #fbbf24; }
+    .stage {
+      position: relative; width: min(94vw, 700px); aspect-ratio: 16 / 10;
+      background: #111822; border: 1px solid #28333f; border-radius: 10px;
+      overflow: hidden;
+    }
+    canvas { width: 100%; height: 100%; display: block; cursor: pointer; }
+    .overlay {
+      position: absolute; inset: 0; background: rgba(15, 20, 25, 0.88);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px; text-align: center; padding: 24px;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h1 { font-size: 28px; font-weight: 800; }
+    .overlay p { color: #94a3b8; font-size: 14px; max-width: 390px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="hud-group">
+      <span>Score: <strong id="score">0</strong></span>
+      <span>Best: <strong id="best">0</strong></span>
+      <span>Speed: <strong id="speed">1.0x</strong></span>
+    </div>
+    <div class="hud-group">
+      <button class="btn" id="soundBtn" type="button">Sound: On</button>
+      <button class="btn" id="restartBtn" type="button">Reset</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <canvas id="canvas" width="700" height="438"></canvas>
+    <div class="overlay" id="overlay">
+      <h1 id="overlayTitle">Orbit Dodger</h1>
+      <p id="overlayDesc">Press Space or Click anywhere to hop between the inner and outer orbital rings. Collect gold stars and dodge crimson meteors.</p>
+      <button class="btn btn-primary" id="startBtn" type="button">Start Orbit</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const speedEl = document.getElementById('speed');
+    const overlay = document.getElementById('overlay');
+    const overlayTitle = document.getElementById('overlayTitle');
+    const overlayDesc = document.getElementById('overlayDesc');
+    const startBtn = document.getElementById('startBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const soundBtn = document.getElementById('soundBtn');
+
+    const W = canvas.width;
+    const H = canvas.height;
+    const CX = W / 2;
+    const CY = H / 2;
+    const RINGS = [92, 152];
+    const STORAGE_KEY = 'arcadedeck_orbit_best';
+    let best = Number(localStorage.getItem(STORAGE_KEY) || 0);
+    bestEl.textContent = best;
+
+    let soundOn = true;
+    let audioCtx = null;
+    function beep(freq, dur = 0.07, type = 'sine', vol = 0.08) {
+      if (!soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        g.gain.setValueAtTime(vol, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + dur);
+      } catch (_) {}
+    }
+
+    let state = 'MENU';
+    let score = 0;
+    let ringIndex = 1;
+    let radius = RINGS[1];
+    let angle = -Math.PI / 2;
+    let speed = 0.032;
+    let obstacles = [];
+    let stars = [];
+    let spawnTimer = 0;
+    let trail = [];
+
+    function resetGame() {
+      score = 0;
+      ringIndex = 1;
+      radius = RINGS[1];
+      angle = -Math.PI / 2;
+      speed = 0.032;
+      obstacles = [];
+      stars = [{ angle: Math.PI / 2, ring: 0 }, { angle: 0.2, ring: 1 }];
+      trail = [];
+      spawnTimer = 0;
+      updateHud();
+    }
+
+    function updateHud() {
+      scoreEl.textContent = score;
+      speedEl.textContent = (speed / 0.032).toFixed(1) + 'x';
+      if (score > best) {
+        best = score;
+        bestEl.textContent = best;
+        localStorage.setItem(STORAGE_KEY, String(best));
+      }
+    }
+
+    function switchRing() {
+      if (state !== 'PLAYING') return;
+      ringIndex = ringIndex === 0 ? 1 : 0;
+      beep(ringIndex === 0 ? 520 : 420, 0.05);
+    }
+
+    function angleDist(a, b) {
+      let d = Math.abs(a - b) % (Math.PI * 2);
+      return d > Math.PI ? Math.PI * 2 - d : d;
+    }
+
+    function update() {
+      if (state !== 'PLAYING') return;
+
+      angle = (angle + speed) % (Math.PI * 2);
+      radius += (RINGS[ringIndex] - radius) * 0.24;
+      speed = Math.min(0.068, 0.032 + score * 0.00055);
+
+      const px = CX + Math.cos(angle) * radius;
+      const py = CY + Math.sin(angle) * radius;
+      trail.push({ x: px, y: py, alpha: 0.65 });
+      if (trail.length > 18) trail.shift();
+      for (const t of trail) t.alpha *= 0.9;
+
+      spawnTimer++;
+      if (spawnTimer >= Math.max(32, 65 - Math.floor(score * 0.6))) {
+        spawnTimer = 0;
+        const spawnAngle = (angle + Math.PI + (Math.random() - 0.5) * 0.9) % (Math.PI * 2);
+        const targetRing = Math.random() < 0.5 ? 0 : 1;
+        obstacles.push({
+          angle: spawnAngle,
+          ring: targetRing,
+          dist: 290,
+          speed: 2.1 + Math.min(2.2, score * 0.035),
+        });
+      }
+
+      for (let i = stars.length - 1; i >= 0; i--) {
+        const s = stars[i];
+        if (s.ring === ringIndex && angleDist(angle, s.angle) < 0.16 && Math.abs(radius - RINGS[s.ring]) < 16) {
+          score += 1;
+          updateHud();
+          beep(740, 0.08);
+          stars.splice(i, 1);
+          stars.push({
+            angle: (angle + 1.4 + Math.random() * 3.5) % (Math.PI * 2),
+            ring: Math.random() < 0.5 ? 0 : 1,
+          });
+        }
+      }
+
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const o = obstacles[i];
+        o.dist -= o.speed;
+        const ox = CX + Math.cos(o.angle) * o.dist;
+        const oy = CY + Math.sin(o.angle) * o.dist;
+        if (Math.hypot(px - ox, py - oy) < 15) {
+          beep(160, 0.22, 'sawtooth');
+          state = 'OVER';
+          overlayTitle.textContent = 'Orbit Lost';
+          overlayDesc.textContent = `Stars Collected: ${score} · Best: ${best}`;
+          startBtn.textContent = 'Play Again';
+          overlay.classList.remove('hidden');
+          return;
+        }
+        if (o.dist < 22) obstacles.splice(i, 1);
+      }
+    }
+
+    function draw() {
+      ctx.fillStyle = '#111822';
+      ctx.fillRect(0, 0, W, H);
+
+      // Core planet
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.arc(CX, CY, 30, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Rings
+      for (let i = 0; i < RINGS.length; i++) {
+        ctx.strokeStyle = i === ringIndex ? 'rgba(245, 158, 11, 0.55)' : 'rgba(148, 163, 184, 0.22)';
+        ctx.lineWidth = i === ringIndex ? 2.5 : 1.5;
+        ctx.beginPath(); ctx.arc(CX, CY, RINGS[i], 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // Stars
+      for (const s of stars) {
+        const sx = CX + Math.cos(s.angle) * RINGS[s.ring];
+        const sy = CY + Math.sin(s.angle) * RINGS[s.ring];
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath(); ctx.arc(sx, sy, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fef3c7';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      // Obstacles
+      for (const o of obstacles) {
+        const ox = CX + Math.cos(o.angle) * o.dist;
+        const oy = CY + Math.sin(o.angle) * o.dist;
+        ctx.save();
+        ctx.translate(ox, oy);
+        ctx.rotate(o.angle);
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.moveTo(-9, 0); ctx.lineTo(7, -6); ctx.lineTo(7, 6); ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Trail
+      for (const t of trail) {
+        ctx.fillStyle = `rgba(248, 250, 252, ${t.alpha * 0.45})`;
+        ctx.beginPath(); ctx.arc(t.x, t.y, 4, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Player ship
+      const px = CX + Math.cos(angle) * radius;
+      const py = CY + Math.sin(angle) * radius;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(angle + Math.PI / 2);
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(0, -10); ctx.lineTo(8, 8); ctx.lineTo(-8, 8); ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    canvas.addEventListener('pointerdown', switchRing);
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (state === 'PLAYING') switchRing();
+      }
+    });
+
+    startBtn.addEventListener('click', () => {
+      resetGame();
+      state = 'PLAYING';
+      overlay.classList.add('hidden');
+    });
+
+    restartBtn.addEventListener('click', () => {
+      resetGame();
+      state = 'PLAYING';
+      overlay.classList.add('hidden');
+    });
+
+    soundBtn.addEventListener('click', () => {
+      soundOn = !soundOn;
+      soundBtn.textContent = soundOn ? 'Sound: On' : 'Sound: Off';
+    });
+
+    resetGame();
+    loop();
+  </script>
+</body>
+</html>

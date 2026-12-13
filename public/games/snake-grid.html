@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Snake Grid</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0f1419; color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      user-select: none;
+    }
+    .hud {
+      width: min(94vw, 520px); padding: 10px 4px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-variant-numeric: tabular-nums; font-size: 14px; color: #cbd5e1;
+    }
+    .hud-group { display: flex; gap: 16px; align-items: center; }
+    .hud strong { color: #f8fafc; }
+    .btn {
+      background: #1e293b; color: #f8fafc; border: 1px solid #334155;
+      padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { background: #334155; }
+    .btn-primary {
+      background: #10b981; color: #0f1419; border: none;
+      padding: 10px 22px; font-size: 14px; font-weight: 700; border-radius: 8px; cursor: pointer;
+    }
+    .stage {
+      position: relative; width: min(94vw, 520px); aspect-ratio: 1;
+      background: #141b22; border: 1px solid #28333f; border-radius: 10px; overflow: hidden;
+    }
+    canvas { width: 100%; height: 100%; display: block; }
+    .overlay {
+      position: absolute; inset: 0; background: rgba(15, 20, 25, 0.88);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 12px; text-align: center; padding: 24px;
+    }
+    .overlay.hidden { display: none; }
+    .overlay p { color: #94a3b8; font-size: 14px; max-width: 340px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="hud-group">
+      <span>Score: <strong id="score">0</strong></span>
+      <span>Best: <strong id="best">0</strong></span>
+    </div>
+    <div class="hud-group">
+      <button class="btn" id="wrapBtn" type="button">Walls: Solid</button>
+      <button class="btn" id="resetBtn" type="button">Reset</button>
+    </div>
+  </div>
+  <div class="stage">
+    <canvas id="canvas" width="520" height="520"></canvas>
+    <div class="overlay" id="overlay">
+      <h1 id="title">Snake Grid</h1>
+      <p id="desc">Steer with Arrow Keys or WASD. Eat apples to grow longer without crashing into your tail.</p>
+      <button class="btn-primary" id="startBtn" type="button">Start Snake</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const wrapBtn = document.getElementById('wrapBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const overlay = document.getElementById('overlay');
+    const titleEl = document.getElementById('title');
+    const descEl = document.getElementById('desc');
+    const startBtn = document.getElementById('startBtn');
+
+    const COLS = 20;
+    const CELL = canvas.width / COLS;
+    const STORAGE_KEY = 'arcadedeck_snake_best';
+    let best = Number(localStorage.getItem(STORAGE_KEY) || 0);
+    bestEl.textContent = best;
+
+    let wrapWalls = false;
+    let snake = [];
+    let dir = { x: 1, y: 0 };
+    let nextDir = { x: 1, y: 0 };
+    let food = { x: 14, y: 10 };
+    let score = 0;
+    let running = false;
+    let lastTick = 0;
+    let stepMs = 115;
+
+    function spawnFood() {
+      while (true) {
+        const fx = Math.floor(Math.random() * COLS);
+        const fy = Math.floor(Math.random() * COLS);
+        if (!snake.some((s) => s.x === fx && s.y === fy)) {
+          food = { x: fx, y: fy };
+          return;
+        }
+      }
+    }
+
+    function resetGame() {
+      snake = [{ x: 8, y: 10 }, { x: 7, y: 10 }, { x: 6, y: 10 }];
+      dir = { x: 1, y: 0 };
+      nextDir = { x: 1, y: 0 };
+      score = 0;
+      stepMs = 115;
+      scoreEl.textContent = 0;
+      spawnFood();
+      draw();
+    }
+
+    function step() {
+      dir = nextDir;
+      let nx = snake[0].x + dir.x;
+      let ny = snake[0].y + dir.y;
+
+      if (wrapWalls) {
+        nx = (nx + COLS) % COLS;
+        ny = (ny + COLS) % COLS;
+      } else if (nx < 0 || ny < 0 || nx >= COLS || ny >= COLS) {
+        return endGame();
+      }
+
+      if (snake.some((seg) => seg.x === nx && seg.y === ny)) {
+        return endGame();
+      }
+
+      snake.unshift({ x: nx, y: ny });
+      if (nx === food.x && ny === food.y) {
+        score += 10;
+        scoreEl.textContent = score;
+        if (score > best) {
+          best = score;
+          bestEl.textContent = best;
+          localStorage.setItem(STORAGE_KEY, String(best));
+        }
+        stepMs = Math.max(68, 115 - Math.floor(score / 30) * 4);
+        spawnFood();
+      } else {
+        snake.pop();
+      }
+    }
+
+    function endGame() {
+      running = false;
+      titleEl.textContent = 'Game Over';
+      descEl.textContent = `Score: ${score} · Best: ${best}`;
+      startBtn.textContent = 'Play Again';
+      overlay.classList.remove('hidden');
+    }
+
+    function draw() {
+      ctx.fillStyle = '#141b22';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < COLS; i++) {
+        ctx.beginPath(); ctx.moveTo(i * CELL, 0); ctx.lineTo(i * CELL, canvas.height); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i * CELL); ctx.lineTo(canvas.width, i * CELL); ctx.stroke();
+      }
+
+      // Apple
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(food.x * CELL + CELL / 2, food.y * CELL + CELL / 2, CELL * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Snake
+      snake.forEach((seg, idx) => {
+        ctx.fillStyle = idx === 0 ? '#34d399' : '#10b981';
+        ctx.beginPath();
+        ctx.roundRect(seg.x * CELL + 2, seg.y * CELL + 2, CELL - 4, CELL - 4, 5);
+        ctx.fill();
+      });
+    }
+
+    function loop(ts) {
+      if (running && ts - lastTick >= stepMs) {
+        lastTick = ts;
+        step();
+        draw();
+      }
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if ((e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') && dir.y === 0) { e.preventDefault(); nextDir = { x: 0, y: -1 }; }
+      if ((e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') && dir.y === 0) { e.preventDefault(); nextDir = { x: 0, y: 1 }; }
+      if ((e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') && dir.x === 0) { e.preventDefault(); nextDir = { x: -1, y: 0 }; }
+      if ((e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') && dir.x === 0) { e.preventDefault(); nextDir = { x: 1, y: 0 }; }
+    });
+
+    wrapBtn.addEventListener('click', () => {
+      wrapWalls = !wrapWalls;
+      wrapBtn.textContent = wrapWalls ? 'Walls: Wrap' : 'Walls: Solid';
+    });
+
+    startBtn.addEventListener('click', () => {
+      resetGame();
+      running = true;
+      overlay.classList.add('hidden');
+    });
+
+    resetBtn.addEventListener('click', () => {
+      resetGame();
+      running = true;
+      overlay.classList.add('hidden');
+    });
+
+    resetGame();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "name": "ArcadeDeck",
+  "description": "An unblocked HTML, CSS, and JavaScript game library loading playable iframe games from a JSON catalog.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
