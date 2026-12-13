@@ -1,94 +1,15 @@
 {
   "games": [
     {
-      "id": "brick-breaker",
-      "title": "Brick Breaker",
-      "category": "Arcade",
-      "controls": "Mouse / Arrow Keys",
-      "description": "Bounce an energy orb off a responsive paddle to shatter multi-row brick walls and catch paddle power-ups.",
-      "coverImage": "./src/assets/images/cover_brick_breaker_1797190101348.jpg",
+      "id": "1v1-lol",
+      "title": "1v1.LOL",
+      "category": "Action",
+      "controls": "WASD + Mouse",
+      "description": "Competitive third-person building and arena shooter where you construct cover and duel opponents.",
+      "coverImage": "./src/assets/images/image_ce87ad42.png",
       "aspectRatio": "16/10",
       "featured": true,
-      "iframe": "<iframe src=\"./games/brick-breaker.html\" title=\"Brick Breaker\" loading=\"lazy\" allow=\"fullscreen\" allowfullscreen></iframe>"
-    },
-    {
-      "id": "orbit-dodger",
-      "title": "Orbit Dodger",
-      "category": "Action",
-      "controls": "Space / Click",
-      "description": "Switch cleanly between concentric orbital tracks to collect gold stars and evade accelerating crimson meteors.",
-      "coverImage": "./src/assets/images/cover_orbit_dodger_1797190101688.jpg",
-      "aspectRatio": "16/10",
-      "featured": false,
-      "iframe": "<iframe src=\"./games/orbit-dodger.html\" title=\"Orbit Dodger\" loading=\"lazy\" allow=\"fullscreen\" allowfullscreen></iframe>"
-    },
-    {
-      "id": "2048-slide",
-      "title": "2048 Slide",
-      "category": "Puzzle",
-      "controls": "Arrow Keys / Swipe",
-      "description": "Slide matching numbered tiles together on a 4x4 board, plan ahead with undo support, and reach the 2048 tile.",
-      "coverImage": "./src/assets/images/cover_puzzle_tiles_1797190101947.jpg",
-      "aspectRatio": "4/3",
-      "featured": false,
-      "iframe": "<iframe src=\"./games/2048-slide.html\" title=\"2048 Slide\" loading=\"lazy\" allow=\"fullscreen\" allowfullscreen></iframe>"
-    },
-    {
-      "id": "snake-grid",
-      "title": "Snake Grid",
-      "category": "Classic",
-      "controls": "Arrow Keys / WASD",
-      "description": "Navigate a fast-growing serpent across a crisp 20x20 arena with toggleable solid or wrap-around borders.",
-      "coverImage": "./src/assets/images/cover_snake_arcade_1797190102578.jpg",
-      "aspectRatio": "4/3",
-      "featured": false,
-      "iframe": "<iframe src=\"./games/snake-grid.html\" title=\"Snake Grid\" loading=\"lazy\" allow=\"fullscreen\" allowfullscreen></iframe>"
-    },
-    {
-      "id": "asteroid-drift",
-      "title": "Asteroid Drift",
-      "category": "Action",
-      "controls": "WASD + Space",
-      "description": "Pilot an inertia-driven interceptor through drifting asteroid fields and fracture rocks into smaller targets.",
-      "coverImage": "./src/assets/images/cover_asteroid_drift_1797190102738.jpg",
-      "aspectRatio": "16/10",
-      "featured": false,
-      "iframe": "<iframe src=\"./games/asteroid-drift.html\" title=\"Asteroid Drift\" loading=\"lazy\" allow=\"fullscreen\" allowfullscreen></iframe>"
-    },
-    {
-      "id": "memory-flip",
-      "title": "Memory Flip",
-      "category": "Puzzle",
-      "controls": "Mouse / Tap",
-      "description": "Reveal and pair geometric emblems across a 16-card tabletop grid in the fewest moves and fastest time.",
-      "coverImage": "./src/assets/images/cover_memory_cards_1797190102990.jpg",
-      "aspectRatio": "4/3",
-      "featured": false,
-      "iframe": "<iframe src=\"./games/memory-flip.html\" title=\"Memory Flip\" loading=\"lazy\" allow=\"fullscreen\" allowfullscreen></iframe>"
-    },
-    {
-      "id": "minesweeper",
-      "title": "Minesweeper",
-      "category": "Classic",
-      "controls": "Left / Right Click",
-      "description": "Deduce hidden mine coordinates from neighbor counts across 10x10 and 12x12 grids with quick flag toggling.",
-      "coverImage": null,
-      "svgTheme": "minesweeper",
-      "aspectRatio": "4/3",
-      "featured": false,
-      "iframe": "<iframe src=\"./games/minesweeper.html\" title=\"Minesweeper\" loading=\"lazy\" allow=\"fullscreen\" allowfullscreen></iframe>"
-    },
-    {
-      "id": "flappy-hop",
-      "title": "Flappy Hop",
-      "category": "Arcade",
-      "controls": "Space / Click",
-      "description": "Time crisp vertical hops to thread through narrow steel pillar gaps and chase higher local distance records.",
-      "coverImage": null,
-      "svgTheme": "flappy",
-      "aspectRatio": "16/10",
-      "featured": false,
-      "iframe": "<iframe src=\"./games/flappy-hop.html\" title=\"Flappy Hop\" loading=\"lazy\" allow=\"fullscreen\" allowfullscreen></iframe>"
+      "iframe": "<iframe src=\"https://1v1lolreloaded.com/index.html\" allowfullscreen=\"true\" border=\"0\" frameborder=\"0\" scrolling=\"no\"></iframe>"
     }
   ]
 }

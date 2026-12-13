@@ -155,6 +155,7 @@ textarea {
   border-radius: var(--radius-sm);
   font-size: 0.875rem;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
@@ -261,20 +262,22 @@ textarea {
   margin-top: 6px;
 }
 
-.hero-media {
-  position: relative;
+.hero-schema {
+  display: flex;
+  align-items: center;
   border-radius: var(--radius-md);
-  overflow: hidden;
-  background-color: var(--bg-elevated);
+  background-color: var(--bg-canvas);
   border: 1px solid var(--border-hairline);
-  min-height: 260px;
+  padding: 20px 22px;
+  overflow: auto;
 }
 
-.hero-media img {
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: cover;
+.hero-schema-code {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  white-space: pre;
 }
 
 /* Player Stage */

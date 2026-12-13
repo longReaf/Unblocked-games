@@ -29,6 +29,7 @@ const els = {
   playerDescription: document.getElementById('playerDescription'),
   playerSourceNote: document.getElementById('playerSourceNote'),
   iframeContainer: document.getElementById('iframeContainer'),
+  openDirectLink: document.getElementById('openDirectLink'),
   favoriteActiveBtn: document.getElementById('favoriteActiveBtn'),
   reloadFrameBtn: document.getElementById('reloadFrameBtn'),
   fullscreenBtn: document.getElementById('fullscreenBtn'),
@@ -38,6 +39,8 @@ const els = {
   catalogCount: document.getElementById('catalogCount'),
   gamesGrid: document.getElementById('gamesGrid'),
   emptyState: document.getElementById('emptyState'),
+  emptyTitle: document.getElementById('emptyTitle'),
+  emptyDesc: document.getElementById('emptyDesc'),
   resetFiltersBtn: document.getElementById('resetFiltersBtn'),
   addModal: document.getElementById('addModal'),
   closeAddModalBtn: document.getElementById('closeAddModalBtn'),
@@ -110,56 +113,14 @@ function buildIframeElementFromJson(iframeString, fallbackTitle) {
   iframe.loading = 'eager';
   iframe.setAttribute('allowfullscreen', '');
   iframe.setAttribute('allow', parsedFrame?.getAttribute('allow') || 'fullscreen; autoplay');
+  if (parsedFrame?.getAttribute('sandbox')) {
+    iframe.setAttribute('sandbox', parsedFrame.getAttribute('sandbox'));
+  }
+  if (parsedFrame?.getAttribute('scrolling')) {
+    iframe.setAttribute('scrolling', parsedFrame.getAttribute('scrolling'));
+  }
   iframe.setAttribute('referrerpolicy', 'no-referrer');
   return iframe;
-}
-
-function createInlineCoverSvg(theme, title) {
-  if (theme === 'minesweeper') {
-    return `
-      <svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(title)} cover">
-        <rect width="400" height="300" fill="#131b24"/>
-        <g transform="translate(86, 36)">
-          <rect x="0" y="0" width="52" height="52" rx="6" fill="#222e3c" stroke="#334155"/>
-          <rect x="58" y="0" width="52" height="52" rx="6" fill="#161f29" stroke="#253240"/>
-          <rect x="116" y="0" width="52" height="52" rx="6" fill="#161f29" stroke="#253240"/>
-          <rect x="174" y="0" width="52" height="52" rx="6" fill="#222e3c" stroke="#334155"/>
-          <rect x="0" y="58" width="52" height="52" rx="6" fill="#161f29" stroke="#253240"/>
-          <rect x="58" y="58" width="52" height="52" rx="6" fill="#161f29" stroke="#253240"/>
-          <rect x="116" y="58" width="52" height="52" rx="6" fill="#7f1d1d" stroke="#ef4444"/>
-          <rect x="174" y="58" width="52" height="52" rx="6" fill="#161f29" stroke="#253240"/>
-          <rect x="0" y="116" width="52" height="52" rx="6" fill="#222e3c" stroke="#334155"/>
-          <rect x="58" y="116" width="52" height="52" rx="6" fill="#161f29" stroke="#253240"/>
-          <rect x="116" y="116" width="52" height="52" rx="6" fill="#161f29" stroke="#253240"/>
-          <rect x="174" y="116" width="52" height="52" rx="6" fill="#222e3c" stroke="#334155"/>
-          <rect x="0" y="174" width="52" height="52" rx="6" fill="#222e3c" stroke="#334155"/>
-          <rect x="58" y="174" width="52" height="52" rx="6" fill="#222e3c" stroke="#334155"/>
-          <rect x="116" y="174" width="52" height="52" rx="6" fill="#161f29" stroke="#253240"/>
-          <rect x="174" y="174" width="52" height="52" rx="6" fill="#222e3c" stroke="#334155"/>
-          <text x="84" y="34" text-anchor="middle" fill="#38bdf8" font-size="22" font-weight="700" font-family="monospace">1</text>
-          <text x="142" y="34" text-anchor="middle" fill="#34d399" font-size="22" font-weight="700" font-family="monospace">2</text>
-          <text x="84" y="92" text-anchor="middle" fill="#f87171" font-size="22" font-weight="700" font-family="monospace">3</text>
-          <circle cx="142" cy="84" r="11" fill="#ef4444"/>
-          <path d="M22 128 L22 154 M22 128 L38 136 L22 143" stroke="#f59e0b" stroke-width="3" fill="#f59e0b"/>
-        </g>
-      </svg>
-    `;
-  }
-
-  return `
-    <svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeHtml(title)} cover">
-      <rect width="400" height="300" fill="#121a23"/>
-      <rect x="0" y="254" width="400" height="46" fill="#1b2633"/>
-      <rect x="190" y="0" width="58" height="106" fill="#2d3b4b" stroke="#475569" stroke-width="2"/>
-      <rect x="190" y="182" width="58" height="72" fill="#2d3b4b" stroke="#475569" stroke-width="2"/>
-      <rect x="305" y="0" width="58" height="136" fill="#2d3b4b" stroke="#475569" stroke-width="2"/>
-      <rect x="305" y="212" width="58" height="42" fill="#2d3b4b" stroke="#475569" stroke-width="2"/>
-      <circle cx="118" cy="144" r="18" fill="#f59e0b"/>
-      <circle cx="124" cy="139" r="5" fill="#fef3c7"/>
-      <circle cx="126" cy="139" r="2.2" fill="#0f1419"/>
-      <polygon points="134,142 148,147 134,152" fill="#ea580c"/>
-    </svg>
-  `;
 }
 
 function escapeHtml(text) {
@@ -213,13 +174,29 @@ function updateCatalogHeading() {
   }
 }
 
+function syncHeroButton() {
+  const featured = getAllGames().find((g) => g.featured) || getAllGames()[0];
+  els.heroPlayBtn.textContent = featured ? `Play ${featured.title}` : 'Add Iframe Game';
+}
+
 function renderGamesGrid() {
+  const allGames = getAllGames();
   const games = getFilteredGames();
   updateCatalogHeading();
+  syncHeroButton();
   els.catalogCount.textContent = `${games.length} ${games.length === 1 ? 'game' : 'games'}`;
   els.gamesGrid.innerHTML = '';
 
   if (games.length === 0) {
+    if (allGames.length === 0) {
+      els.emptyTitle.textContent = 'No games in library';
+      els.emptyDesc.textContent = 'Add a game using an iframe tag or URL, or populate games.json directly.';
+      els.resetFiltersBtn.textContent = 'Add Game';
+    } else {
+      els.emptyTitle.textContent = 'No matching games found';
+      els.emptyDesc.textContent = 'Try clearing your search query or switching back to all categories.';
+      els.resetFiltersBtn.textContent = 'Reset Filters';
+    }
     els.emptyState.classList.remove('hidden');
     return;
   }
@@ -245,8 +222,6 @@ function renderGamesGrid() {
         thumb.innerHTML = `<div class="game-thumb-fallback">${escapeHtml(game.title)}</div>`;
       });
       thumb.appendChild(img);
-    } else if (game.svgTheme) {
-      thumb.innerHTML = createInlineCoverSvg(game.svgTheme, game.title);
     } else {
       thumb.innerHTML = `<div class="game-thumb-fallback">${escapeHtml(game.title)}</div>`;
     }
@@ -335,10 +310,12 @@ function launchGame(gameId) {
   state.activeGameId = game.id;
   recordRecent(game.id);
 
+  const src = iframeEl.getAttribute('src') || '#';
   els.playerTitle.textContent = game.title;
   els.playerSubtitle.textContent = `${game.category} · ${game.controls}`;
   els.playerDescription.textContent = game.description;
-  els.playerSourceNote.textContent = `iframe src: ${iframeEl.getAttribute('src')}`;
+  els.playerSourceNote.textContent = `If "refused to connect" appears, the host blocks iframe embedding · ${src}`;
+  els.openDirectLink.href = src;
 
   els.iframeContainer.innerHTML = '';
   els.iframeContainer.appendChild(iframeEl);
@@ -424,6 +401,10 @@ function bindEvents() {
   });
 
   els.resetFiltersBtn.addEventListener('click', () => {
+    if (getAllGames().length === 0) {
+      openAddModal();
+      return;
+    }
     state.activeView = 'all';
     state.activeCategory = 'All';
     state.searchQuery = '';
@@ -435,11 +416,15 @@ function bindEvents() {
   els.heroPlayBtn.addEventListener('click', () => {
     const featured = getAllGames().find((g) => g.featured) || getAllGames()[0];
     if (featured) launchGame(featured.id);
+    else openAddModal();
   });
 
   els.randomGameBtn.addEventListener('click', () => {
     const games = getAllGames();
-    if (!games.length) return;
+    if (!games.length) {
+      openAddModal();
+      return;
+    }
     const pool = games.filter((g) => g.id !== state.activeGameId);
     const pick = (pool.length ? pool : games)[Math.floor(Math.random() * (pool.length ? pool.length : games.length))];
     launchGame(pick.id);

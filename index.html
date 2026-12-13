@@ -50,6 +50,7 @@
             </div>
           </div>
           <div class="player-controls">
+            <a href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary" id="openDirectLink">Open in Tab</a>
             <button type="button" class="btn-secondary" id="favoriteActiveBtn">Favorite</button>
             <button type="button" class="btn-secondary" id="reloadFrameBtn">Reload</button>
             <button type="button" class="btn-primary" id="fullscreenBtn">Fullscreen</button>
@@ -64,25 +65,30 @@
         </div>
       </section>
 
-      <section class="hero-spotlight" id="heroSpotlight" aria-label="Featured Game">
+      <section class="hero-spotlight" id="heroSpotlight" aria-label="Library Overview">
         <div class="hero-copy">
-          <p class="hero-kicker" id="heroKicker">Featured Game · Arcade</p>
+          <p class="hero-kicker" id="heroKicker">JSON Iframe Library</p>
           <h1 class="hero-heading" id="heroTitle">Instant Play, Straight From JSON</h1>
           <p class="hero-summary" id="heroSummary">
             Every title runs directly in a sandboxed browser iframe loaded from games.json—fast, keyboard-ready, and zero external blockers.
           </p>
           <div class="hero-actions">
-            <button type="button" class="btn-primary" id="heroPlayBtn">Play Brick Breaker</button>
+            <button type="button" class="btn-primary" id="heroPlayBtn">Add Iframe Game</button>
             <button type="button" class="btn-secondary" id="viewJsonBtn">Inspect games.json</button>
           </div>
         </div>
-        <div class="hero-media">
-          <img
-            id="heroImage"
-            src="./src/assets/images/cover_brick_breaker_1797190101348.jpg"
-            alt="Brick Breaker arcade cover artwork"
-            referrerpolicy="no-referrer"
-          />
+        <div class="hero-schema">
+          <pre class="hero-schema-code"><code>{
+  "games": [
+    {
+      "id": "my-game",
+      "title": "My Game",
+      "category": "Arcade",
+      "controls": "Arrow Keys",
+      "iframe": "&lt;iframe src=\"...\"&gt;&lt;/iframe&gt;"
+    }
+  ]
+}</code></pre>
         </div>
       </section>
 
@@ -110,14 +116,14 @@
 
         <div class="catalog-header">
           <h2 class="section-title" id="catalogHeading">All Unblocked Games</h2>
-          <p class="catalog-count" id="catalogCount">8 games</p>
+          <p class="catalog-count" id="catalogCount">0 games</p>
         </div>
 
         <div class="games-grid" id="gamesGrid"></div>
         <div class="empty-state hidden" id="emptyState">
-          <h3>No matching games found</h3>
-          <p>Try clearing your search query or switching back to all categories.</p>
-          <button type="button" class="btn-secondary" id="resetFiltersBtn">Reset Filters</button>
+          <h3 id="emptyTitle">No games in library</h3>
+          <p id="emptyDesc">Add a game using an iframe tag or URL, or populate games.json directly.</p>
+          <button type="button" class="btn-secondary" id="resetFiltersBtn">Add Game</button>
         </div>
       </section>
     </main>
@@ -166,7 +172,7 @@
               id="gameIframeInput"
               rows="3"
               required
-              placeholder='<iframe src="/games/brick-breaker.html" title="Custom Game"></iframe>'
+              placeholder='<iframe src="https://example.com/game" title="Custom Game"></iframe>'
             ></textarea>
           </div>
           <div class="form-row">
