@@ -3,18 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ArcadeDeck — Unblocked Browser Games</title>
+    <title>ChickenDuck — Unblocked Browser Games</title>
     <meta
       name="description"
       content="An unblocked HTML, CSS, and JavaScript game library loading playable iframe games from a JSON catalog."
     />
-    <meta property="og:title" content="ArcadeDeck — Unblocked Browser Games" />
+    <meta property="og:title" content="ChickenDuck — Unblocked Browser Games" />
     <meta
       property="og:description"
       content="An unblocked HTML, CSS, and JavaScript game library loading playable iframe games from a JSON catalog."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link id="siteFavicon" rel="icon" type="image/png" href="./src/assets/images/image_c5d55eb4.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -25,17 +26,44 @@
   </head>
   <body>
     <header class="site-header">
-      <a href="#top" class="brand-wordmark" id="brandHome">ArcadeDeck</a>
+      <a href="#top" class="brand-wordmark" id="brandHome">
+        <img
+          class="brand-emoji"
+          src="./src/assets/images/image_c5d55eb4.png"
+          alt=""
+          aria-hidden="true"
+          referrerpolicy="no-referrer"
+        />
+        <span>ChickenDuck</span>
+      </a>
 
       <nav class="site-nav" aria-label="Primary Navigation">
         <button type="button" class="nav-link is-active" data-view="all">All Games</button>
         <button type="button" class="nav-link" data-view="recent">Recently Played</button>
         <button type="button" class="nav-link" data-view="favorites">Favorites</button>
         <button type="button" class="nav-link" id="openAddModalBtn">Add Game</button>
+        <button type="button" class="nav-link" id="openRequestModalBtn">Request Game</button>
+        <a
+          href="https://padlet.com/longreaf/chicken-duck-type-s026d2debd6ien9t1ket"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="nav-link"
+          >Chat room</a
+        >
       </nav>
 
       <div class="header-action">
-        <button type="button" class="btn-primary" id="randomGameBtn">Random Game</button>
+        <button type="button" class="btn-primary header-auth-btn" id="headerAuthBtn">
+          <img
+            id="headerAvatarImg"
+            class="header-avatar hidden"
+            src="./src/assets/images/image_c5d55eb4.png"
+            alt=""
+            aria-hidden="true"
+            referrerpolicy="no-referrer"
+          />
+          <span id="headerAuthLabel">Sign In</span>
+        </button>
       </div>
     </header>
 
@@ -50,6 +78,16 @@
             </div>
           </div>
           <div class="player-controls">
+            <span class="session-timer" id="sessionTimer" aria-label="Session timer">00:00</span>
+            <label for="aspectRatioSelect" class="sr-only">Player aspect ratio</label>
+            <select id="aspectRatioSelect" class="player-select" aria-label="Player aspect ratio">
+              <option value="16/10">16:10</option>
+              <option value="16/9">16:9</option>
+              <option value="4/3">4:3</option>
+              <option value="fill">Fill</option>
+            </select>
+            <button type="button" class="btn-secondary" id="dimLightsBtn">Dim Lights</button>
+            <button type="button" class="btn-secondary" id="panicTriggerBtn">Study Cloak</button>
             <a href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary" id="openDirectLink">Open in Tab</a>
             <button type="button" class="btn-secondary" id="favoriteActiveBtn">Favorite</button>
             <button type="button" class="btn-secondary" id="reloadFrameBtn">Reload</button>
@@ -65,30 +103,128 @@
         </div>
       </section>
 
-      <section class="hero-spotlight" id="heroSpotlight" aria-label="Library Overview">
-        <div class="hero-copy">
-          <p class="hero-kicker" id="heroKicker">JSON Iframe Library</p>
-          <h1 class="hero-heading" id="heroTitle">Instant Play, Straight From JSON</h1>
-          <p class="hero-summary" id="heroSummary">
-            Every title runs directly in a sandboxed browser iframe loaded from games.json—fast, keyboard-ready, and zero external blockers.
+      <section class="account-hero" id="accountHero" aria-label="Account Sign In and Benefits">
+        <img
+          class="account-hero-bg"
+          src="./src/assets/images/image_4dc9a229.png"
+          alt=""
+          aria-hidden="true"
+          referrerpolicy="no-referrer"
+        />
+        <div class="account-hero-scrim" aria-hidden="true"></div>
+        <div class="account-topics-col">
+          <p class="hero-kicker">Player Accounts</p>
+          <h1 class="hero-heading">Sign In to Save Your Game History</h1>
+          <p class="hero-summary">
+            Create an account or log in to keep your played games, favorites, and personal library organized on this browser.
           </p>
-          <div class="hero-actions">
-            <button type="button" class="btn-primary" id="heroPlayBtn">Add Iframe Game</button>
-            <button type="button" class="btn-secondary" id="viewJsonBtn">Inspect games.json</button>
+
+          <div class="topics-grid">
+            <div class="topic-item">
+              <h2 class="topic-title">01. Saved Play History</h2>
+              <p class="topic-desc">
+                Every game you launch is automatically logged to your Recently Played list so you can jump back in anytime.
+              </p>
+            </div>
+            <div class="topic-item">
+              <h2 class="topic-title">02. Personal Favorites</h2>
+              <p class="topic-desc">
+                Star your favorite titles to build a curated collection linked directly to your username.
+              </p>
+            </div>
+            <div class="topic-item">
+              <h2 class="topic-title">03. Separate Profiles</h2>
+              <p class="topic-desc">
+                Switch between multiple accounts on the same device while keeping each player's history private.
+              </p>
+            </div>
+            <div class="topic-item">
+              <h2 class="topic-title">04. Instant Resume</h2>
+              <p class="topic-desc">
+                Log back in whenever you return to restore your exact favorites and recent game order immediately.
+              </p>
+            </div>
           </div>
         </div>
-        <div class="hero-schema">
-          <pre class="hero-schema-code"><code>{
-  "games": [
-    {
-      "id": "my-game",
-      "title": "My Game",
-      "category": "Arcade",
-      "controls": "Arrow Keys",
-      "iframe": "&lt;iframe src=\"...\"&gt;&lt;/iframe&gt;"
-    }
-  ]
-}</code></pre>
+
+        <div class="account-auth-card">
+          <div id="heroSignedOutView">
+            <div class="auth-card-head">
+              <h2 class="auth-card-title" id="heroAuthTitle">Log In to Your Account</h2>
+              <p class="auth-card-subtitle" id="heroAuthSubtitle">
+                Enter your username and password to load your saved history.
+              </p>
+            </div>
+
+            <div class="auth-mode-tabs" role="tablist" aria-label="Inline Account Mode">
+              <button type="button" class="tab-btn is-active" id="heroTabLogin" role="tab" aria-selected="true">Log In</button>
+              <button type="button" class="tab-btn" id="heroTabSignup" role="tab" aria-selected="false">Create Account</button>
+            </div>
+
+            <form id="heroAuthForm" class="modal-form">
+              <div class="form-row">
+                <label for="heroUsernameInput">Username</label>
+                <input
+                  id="heroUsernameInput"
+                  type="text"
+                  required
+                  minlength="3"
+                  maxlength="24"
+                  autocomplete="username"
+                  placeholder="e.g. player_one"
+                />
+              </div>
+              <div class="form-row">
+                <label for="heroPasswordInput">Password</label>
+                <input
+                  id="heroPasswordInput"
+                  type="password"
+                  required
+                  minlength="4"
+                  maxlength="64"
+                  autocomplete="current-password"
+                  placeholder="At least 4 characters"
+                />
+              </div>
+              <div class="form-row hidden" id="heroConfirmRow">
+                <label for="heroConfirmInput">Confirm Password</label>
+                <input
+                  id="heroConfirmInput"
+                  type="password"
+                  maxlength="64"
+                  autocomplete="new-password"
+                  placeholder="Re-enter your password"
+                />
+              </div>
+              <p class="form-error hidden" id="heroAuthError"></p>
+              <button type="submit" class="btn-primary btn-full" id="heroAuthSubmitBtn">Log In</button>
+            </form>
+          </div>
+
+          <div id="heroSignedInView" class="hidden signed-in-panel">
+            <div class="hero-profile-row">
+              <img
+                id="heroAvatarImg"
+                class="profile-avatar profile-avatar-md"
+                src="./src/assets/images/image_c5d55eb4.png"
+                alt="Your profile picture"
+                referrerpolicy="no-referrer"
+              />
+              <div class="auth-card-head">
+                <h2 class="auth-card-title" id="accountGreeting">Signed in</h2>
+                <p class="auth-card-subtitle" id="accountStats">0 games in history · 0 favorites · 0 friends</p>
+              </div>
+            </div>
+            <p class="signed-in-note" id="heroBioNote">
+              Your launched games and starred titles are automatically saved to this profile.
+            </p>
+            <div class="signed-in-actions">
+              <button type="button" class="btn-primary" id="openProfileModalBtn">Profile &amp; Friends</button>
+              <button type="button" class="btn-secondary" id="viewHistoryBtn">View History</button>
+              <button type="button" class="btn-secondary" id="viewFavoritesBtn">View Favorites</button>
+              <button type="button" class="btn-ghost" id="logoutBtn">Log Out</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -102,15 +238,26 @@
             <button type="button" class="tab-btn" data-category="Classic" role="tab" aria-selected="false">Classic</button>
           </div>
 
-          <div class="search-wrap">
-            <label for="searchInput" class="sr-only">Search games</label>
-            <input
-              type="search"
-              id="searchInput"
-              class="search-input"
-              placeholder="Search titles or controls..."
-              autocomplete="off"
-            />
+          <div class="toolbar-right">
+            <div class="search-wrap">
+              <label for="searchInput" class="sr-only">Search games</label>
+              <input
+                type="search"
+                id="searchInput"
+                class="search-input"
+                placeholder="Search titles or controls..."
+                autocomplete="off"
+              />
+            </div>
+            <button type="button" class="btn-secondary" id="randomGameBtn">Random Game</button>
+            <button type="button" class="btn-secondary" id="openUtilitiesBtn">Utilities</button>
+            <a
+              href="https://padlet.com/longreaf/chicken-duck-type-s026d2debd6ien9t1ket"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn-secondary"
+              >Chat room</a
+            >
           </div>
         </div>
 
@@ -129,12 +276,81 @@
     </main>
 
     <footer class="site-footer">
-      <p>ArcadeDeck · Built with plain HTML, CSS, JavaScript, and a JSON iframe catalog.</p>
+      <p>ChickenDuck · Built with plain HTML, CSS, JavaScript, and a JSON iframe catalog.</p>
       <div class="footer-links">
+        <button type="button" class="footer-link-btn" id="viewJsonBtn">Inspect games.json</button>
         <a href="./games.json" target="_blank" rel="noopener noreferrer">games.json</a>
         <button type="button" class="footer-link-btn" id="footerAddGameBtn">Add Custom Iframe</button>
+        <button type="button" class="footer-link-btn" id="footerRequestGameBtn">Request a Game</button>
+        <button type="button" class="footer-link-btn" id="footerUtilitiesBtn">Utilities</button>
+        <a
+          href="https://padlet.com/longreaf/chicken-duck-type-s026d2debd6ien9t1ket"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Chat room</a
+        >
       </div>
     </footer>
+
+    <div class="modal-backdrop hidden" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="authModalTitle">Log In to Your Account</h2>
+          <button type="button" class="btn-ghost" id="closeAuthModalBtn" aria-label="Close modal">Close</button>
+        </div>
+
+        <div class="auth-mode-tabs" role="tablist" aria-label="Account Mode">
+          <button type="button" class="tab-btn is-active" id="authTabLogin" role="tab" aria-selected="true">Log In</button>
+          <button type="button" class="tab-btn" id="authTabSignup" role="tab" aria-selected="false">Create Account</button>
+        </div>
+
+        <p class="modal-intro" id="authModalIntro">
+          Enter your username and password to restore your saved game history and favorites.
+        </p>
+
+        <form id="authForm" class="modal-form">
+          <div class="form-row">
+            <label for="authUsernameInput">Username</label>
+            <input
+              id="authUsernameInput"
+              type="text"
+              required
+              minlength="3"
+              maxlength="24"
+              autocomplete="username"
+              placeholder="e.g. player_one"
+            />
+          </div>
+          <div class="form-row">
+            <label for="authPasswordInput">Password</label>
+            <input
+              id="authPasswordInput"
+              type="password"
+              required
+              minlength="4"
+              maxlength="64"
+              autocomplete="current-password"
+              placeholder="At least 4 characters"
+            />
+          </div>
+          <div class="form-row hidden" id="authConfirmRow">
+            <label for="authConfirmInput">Confirm Password</label>
+            <input
+              id="authConfirmInput"
+              type="password"
+              maxlength="64"
+              autocomplete="new-password"
+              placeholder="Re-enter your password"
+            />
+          </div>
+          <p class="form-error hidden" id="authError"></p>
+          <div class="modal-actions">
+            <button type="button" class="btn-secondary" id="cancelAuthBtn">Cancel</button>
+            <button type="submit" class="btn-primary" id="authSubmitBtn">Log In</button>
+          </div>
+        </form>
+      </div>
+    </div>
 
     <div class="modal-backdrop hidden" id="addModal" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
       <div class="modal-card">
@@ -201,6 +417,280 @@
         <div class="modal-actions">
           <button type="button" class="btn-secondary" id="copyJsonBtn">Copy JSON</button>
           <button type="button" class="btn-primary" id="doneJsonBtn">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop hidden" id="requestModal" role="dialog" aria-modal="true" aria-labelledby="requestModalTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="requestModalTitle">Request a Game</h2>
+          <button type="button" class="btn-ghost" id="closeRequestModalBtn" aria-label="Close modal">Close</button>
+        </div>
+        <p class="modal-intro">
+          Submit a game you want added to the library. Requests are saved locally in your browser so you can track or copy your request list.
+        </p>
+
+        <form id="requestGameForm" class="modal-form">
+          <div class="form-split">
+            <div class="form-row">
+              <label for="requestTitleInput">Game Name</label>
+              <input id="requestTitleInput" type="text" required placeholder="e.g. Slope" maxlength="60" />
+            </div>
+            <div class="form-row">
+              <label for="requestCategoryInput">Category</label>
+              <select id="requestCategoryInput">
+                <option value="Arcade">Arcade</option>
+                <option value="Action">Action</option>
+                <option value="Puzzle">Puzzle</option>
+                <option value="Classic">Classic</option>
+                <option value="Sports">Sports</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <label for="requestUrlInput">Source URL (optional)</label>
+            <input id="requestUrlInput" type="url" placeholder="https://..." maxlength="240" />
+          </div>
+          <div class="form-row">
+            <label for="requestNotesInput">Notes (optional)</label>
+            <textarea
+              id="requestNotesInput"
+              rows="2"
+              maxlength="200"
+              placeholder="Any version details or preferred controls"
+            ></textarea>
+          </div>
+          <p class="form-error hidden" id="requestError"></p>
+          <p class="form-success hidden" id="requestSuccess"></p>
+          <div class="modal-actions">
+            <button type="button" class="btn-secondary" id="cancelRequestBtn">Close</button>
+            <button type="submit" class="btn-primary">Submit Request</button>
+          </div>
+        </form>
+
+        <div class="requests-section">
+          <div class="requests-head">
+            <h3 class="requests-title">Saved Requests</h3>
+            <button type="button" class="footer-link-btn" id="copyRequestsBtn">Copy List</button>
+          </div>
+          <div class="requests-list" id="requestsList"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop hidden" id="utilitiesModal" role="dialog" aria-modal="true" aria-labelledby="utilitiesModalTitle">
+      <div class="modal-card modal-card-wide">
+        <div class="modal-head">
+          <h2 id="utilitiesModalTitle">Portal Utilities</h2>
+          <button type="button" class="btn-ghost" id="closeUtilitiesModalBtn" aria-label="Close modal">Close</button>
+        </div>
+        <p class="modal-intro">
+          Customize tab cloaking, quick study decoy shortcuts, and JSON backups for your browser data.
+        </p>
+
+        <div class="utilities-stack">
+          <section class="utility-block" aria-labelledby="cloakSectionTitle">
+            <div class="utility-head">
+              <div>
+                <h3 class="utility-title" id="cloakSectionTitle">Tab Cloak</h3>
+                <p class="utility-desc">Disguise the browser tab title and icon while keeping your session open.</p>
+              </div>
+              <button type="button" class="footer-link-btn" id="resetCloakBtn">Reset Default</button>
+            </div>
+            <div class="cloak-presets" id="cloakPresets">
+              <button type="button" class="tab-btn is-active" data-cloak="default">ChickenDuck</button>
+              <button type="button" class="tab-btn" data-cloak="docs">Google Docs</button>
+              <button type="button" class="tab-btn" data-cloak="drive">Google Drive</button>
+              <button type="button" class="tab-btn" data-cloak="wiki">Wikipedia</button>
+              <button type="button" class="tab-btn" data-cloak="canvas">Canvas</button>
+            </div>
+            <div class="form-row">
+              <label for="customCloakTitleInput">Custom Tab Title (optional)</label>
+              <div class="inline-field-row">
+                <input
+                  id="customCloakTitleInput"
+                  type="text"
+                  maxlength="64"
+                  placeholder="e.g. Biology Study Guide"
+                />
+                <button type="button" class="btn-secondary" id="applyCustomCloakBtn">Apply</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="utility-block" aria-labelledby="panicSectionTitle">
+            <div class="utility-head">
+              <div>
+                <h3 class="utility-title" id="panicSectionTitle">Study Cloak &amp; Panic Key</h3>
+                <p class="utility-desc">
+                  Press the backtick key (<kbd>`</kbd>) outside text inputs or click below to switch instantly to clean study notes.
+                </p>
+              </div>
+              <button type="button" class="btn-secondary" id="togglePanicKeyBtn" aria-pressed="true">Hotkey: On</button>
+            </div>
+            <div class="utility-actions">
+              <button type="button" class="btn-primary" id="launchPanicFromModalBtn">Activate Study Cloak</button>
+            </div>
+          </section>
+
+          <section class="utility-block" aria-labelledby="backupSectionTitle">
+            <div class="utility-head">
+              <div>
+                <h3 class="utility-title" id="backupSectionTitle">Backup &amp; Restore Data</h3>
+                <p class="utility-desc">
+                  Export your local accounts, play history, favorites, custom games, requests, and utility preferences to JSON.
+                </p>
+              </div>
+            </div>
+            <div class="utility-actions">
+              <button type="button" class="btn-secondary" id="exportBackupBtn">Export Backup (.json)</button>
+              <label for="importBackupInput" class="btn-secondary file-trigger-btn">Import Backup (.json)</label>
+              <input id="importBackupInput" type="file" accept="application/json,.json" class="sr-only" />
+            </div>
+            <p class="form-error hidden" id="utilityStatusError"></p>
+            <p class="form-success hidden" id="utilityStatusSuccess"></p>
+          </section>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-primary" id="doneUtilitiesBtn">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="dim-lights-backdrop hidden" id="dimLightsBackdrop" aria-hidden="true"></div>
+
+    <section class="panic-screen hidden" id="panicScreen" aria-label="Study Notes View">
+      <header class="panic-topbar">
+        <span class="panic-doc-name">AP Biology — Unit 3 Study Notes</span>
+        <button type="button" class="panic-exit-btn" id="exitPanicBtn">Exit Study View</button>
+      </header>
+      <article class="panic-article">
+        <h1>Cellular Respiration &amp; Energy Transfer</h1>
+        <p class="panic-meta">Last edited today · Review Outline</p>
+        <h2>1. Glycolysis Overview</h2>
+        <p>
+          Glycolysis takes place in the cytosol and converts a six-carbon glucose molecule into two three-carbon pyruvate molecules. The pathway invests 2 ATP in early phosphorylation steps and produces 4 ATP along with 2 NADH, yielding a net gain of 2 ATP per glucose molecule.
+        </p>
+        <h2>2. Citric Acid Cycle</h2>
+        <p>
+          Inside the mitochondrial matrix, pyruvate is oxidized into acetyl-CoA before entering the citric acid cycle. Each turn of the cycle releases carbon dioxide and transfers high-energy electrons to NAD+ and FAD, generating NADH and FADH2 for oxidative phosphorylation.
+        </p>
+        <h2>3. Oxidative Phosphorylation</h2>
+        <p>
+          Electrons carried by NADH and FADH2 pass through protein complexes along the inner mitochondrial membrane, pumping protons into the intermembrane space. The resulting electrochemical gradient drives ATP synthase to phosphorylate ADP into ATP, with oxygen serving as the final electron acceptor.
+        </p>
+      </article>
+    </section>
+
+    <div class="modal-backdrop hidden" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+      <div class="modal-card modal-card-wide">
+        <div class="modal-head">
+          <h2 id="profileModalTitle">Player Profile &amp; Friends</h2>
+          <button type="button" class="btn-ghost" id="closeProfileModalBtn" aria-label="Close modal">Close</button>
+        </div>
+
+        <div class="auth-mode-tabs" role="tablist" aria-label="Profile Sections">
+          <button type="button" class="tab-btn is-active" id="profileTabBtn" role="tab" aria-selected="true">Profile</button>
+          <button type="button" class="tab-btn" id="friendsTabBtn" role="tab" aria-selected="false">Friends</button>
+        </div>
+
+        <div id="profileTabPanel" class="profile-panel">
+          <div class="profile-avatar-editor">
+            <img
+              id="profileAvatarPreview"
+              class="profile-avatar profile-avatar-lg"
+              src="./src/assets/images/image_c5d55eb4.png"
+              alt="Profile picture preview"
+              referrerpolicy="no-referrer"
+            />
+            <div class="avatar-editor-controls">
+              <div class="utility-actions">
+                <label for="avatarUploadInput" class="btn-secondary file-trigger-btn">Upload Picture</label>
+                <input id="avatarUploadInput" type="file" accept="image/*" class="sr-only" />
+                <button type="button" class="btn-ghost" id="resetAvatarBtn">Use Default</button>
+              </div>
+              <p class="utility-desc">Choose a photo from your device or pick an avatar preset below.</p>
+              <div class="avatar-presets" id="avatarPresets" aria-label="Avatar Presets"></div>
+            </div>
+          </div>
+
+          <form id="profileForm" class="modal-form">
+            <div class="form-split">
+              <div class="form-row">
+                <label for="profileDisplayNameInput">Display Name</label>
+                <input
+                  id="profileDisplayNameInput"
+                  type="text"
+                  maxlength="30"
+                  placeholder="How friends see your name"
+                />
+              </div>
+              <div class="form-row">
+                <label for="profileUsernameReadonly">Username</label>
+                <input id="profileUsernameReadonly" type="text" readonly />
+              </div>
+            </div>
+            <div class="form-row">
+              <label for="profileBioInput">Bio</label>
+              <textarea
+                id="profileBioInput"
+                rows="2"
+                maxlength="140"
+                placeholder="Tell friends what games you play..."
+              ></textarea>
+            </div>
+            <p class="form-error hidden" id="profileError"></p>
+            <p class="form-success hidden" id="profileSuccess"></p>
+            <div class="modal-actions">
+              <button type="button" class="btn-ghost" id="profileLogoutBtn">Log Out</button>
+              <button type="submit" class="btn-primary">Save Profile</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="friendsTabPanel" class="profile-panel hidden">
+          <form id="addFriendForm" class="modal-form">
+            <div class="form-row">
+              <label for="friendUsernameInput">Add Friend by Username</label>
+              <div class="inline-field-row">
+                <input
+                  id="friendUsernameInput"
+                  type="text"
+                  maxlength="24"
+                  placeholder="Enter a player's username"
+                />
+                <button type="submit" class="btn-primary">Add Friend</button>
+              </div>
+            </div>
+            <p class="form-error hidden" id="friendError"></p>
+            <p class="form-success hidden" id="friendSuccess"></p>
+          </form>
+
+          <div id="friendDetailCard" class="friend-detail-card hidden"></div>
+
+          <div id="incomingRequestsSection" class="requests-section hidden">
+            <div class="requests-head">
+              <h3 class="requests-title">Friend Requests</h3>
+            </div>
+            <div class="requests-list" id="incomingRequestsList"></div>
+          </div>
+
+          <div class="requests-section">
+            <div class="requests-head">
+              <h3 class="requests-title" id="friendsListHeading">Your Friends</h3>
+            </div>
+            <div class="requests-list" id="friendsList"></div>
+          </div>
+
+          <div class="requests-section">
+            <div class="requests-head">
+              <h3 class="requests-title">Players on This Browser</h3>
+            </div>
+            <div class="requests-list" id="browserPlayersList"></div>
+          </div>
         </div>
       </div>
     </div>
