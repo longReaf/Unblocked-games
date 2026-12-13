@@ -1,3 +1,5 @@
+import './styles.css';
+
 const STORAGE_FAVS = 'arcadedeck_favorites';
 const STORAGE_RECENT = 'arcadedeck_recent';
 const STORAGE_CUSTOM = 'arcadedeck_custom_games';
