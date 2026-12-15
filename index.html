@@ -25,6 +25,16 @@
     <link rel="stylesheet" href="./src/styles.css" />
   </head>
   <body>
+    <div class="site-wallpaper" aria-hidden="true">
+      <img
+        class="site-wallpaper-img"
+        src="./assets/aistudio/iLZhIr_e51d0afa.gif"
+        alt=""
+        referrerpolicy="no-referrer"
+      />
+      <div class="site-wallpaper-scrim"></div>
+    </div>
+
     <header class="site-header">
       <a href="#top" class="brand-wordmark" id="brandHome">
         <img
@@ -43,6 +53,7 @@
         <button type="button" class="nav-link" data-view="favorites">Favorites</button>
         <button type="button" class="nav-link" id="openAddModalBtn">Add Game</button>
         <button type="button" class="nav-link" id="openRequestModalBtn">Request Game</button>
+        <button type="button" class="nav-link" id="openMessagesBtn">Messages</button>
         <a
           href="https://padlet.com/longreaf/chicken-duck-type-s026d2debd6ien9t1ket"
           target="_blank"
@@ -68,7 +79,7 @@
     </header>
 
     <main id="top" class="main-shell">
-      <section class="player-stage hidden" id="playerStage" aria-label="Game Player">
+      <section class="player-stage rgb-frame hidden" id="playerStage" aria-label="Game Player">
         <div class="player-bar">
           <div class="player-meta">
             <button type="button" class="btn-ghost" id="backToLibraryBtn">Back to Library</button>
@@ -103,7 +114,7 @@
         </div>
       </section>
 
-      <section class="account-hero" id="accountHero" aria-label="Account Sign In and Benefits">
+      <section class="account-hero rgb-frame" id="accountHero" aria-label="Account Sign In and Benefits">
         <img
           class="account-hero-bg"
           src="./src/assets/images/image_4dc9a229.png"
@@ -219,7 +230,8 @@
               Your launched games and starred titles are automatically saved to this profile.
             </p>
             <div class="signed-in-actions">
-              <button type="button" class="btn-primary" id="openProfileModalBtn">Profile &amp; Friends</button>
+              <button type="button" class="btn-primary" id="heroOpenMessagesBtn">Messages</button>
+              <button type="button" class="btn-secondary" id="openProfileModalBtn">Profile &amp; Friends</button>
               <button type="button" class="btn-secondary" id="viewHistoryBtn">View History</button>
               <button type="button" class="btn-secondary" id="viewFavoritesBtn">View Favorites</button>
               <button type="button" class="btn-ghost" id="logoutBtn">Log Out</button>
@@ -228,7 +240,7 @@
         </div>
       </section>
 
-      <section class="catalog-section" aria-label="Game Catalog">
+      <section class="catalog-section" id="catalogSection" aria-label="Game Catalog">
         <div class="catalog-toolbar">
           <div class="filter-tabs" role="tablist" aria-label="Game Categories" id="categoryTabs">
             <button type="button" class="tab-btn is-active" data-category="All" role="tab" aria-selected="true">All</button>
@@ -250,6 +262,7 @@
               />
             </div>
             <button type="button" class="btn-secondary" id="randomGameBtn">Random Game</button>
+            <button type="button" class="btn-secondary" id="toolbarMessagesBtn">Messages</button>
             <button type="button" class="btn-secondary" id="openUtilitiesBtn">Utilities</button>
             <a
               href="https://padlet.com/longreaf/chicken-duck-type-s026d2debd6ien9t1ket"
@@ -270,7 +283,10 @@
         <div class="empty-state hidden" id="emptyState">
           <h3 id="emptyTitle">No games in library</h3>
           <p id="emptyDesc">Add a game using an iframe tag or URL, or populate games.json directly.</p>
-          <button type="button" class="btn-secondary" id="resetFiltersBtn">Add Game</button>
+          <div class="empty-state-actions">
+            <button type="button" class="btn-secondary" id="resetFiltersBtn">Show All Games</button>
+            <button type="button" class="btn-ghost" id="emptyAddGameBtn">Add Game</button>
+          </div>
         </div>
       </section>
     </main>
@@ -282,6 +298,7 @@
         <a href="./games.json" target="_blank" rel="noopener noreferrer">games.json</a>
         <button type="button" class="footer-link-btn" id="footerAddGameBtn">Add Custom Iframe</button>
         <button type="button" class="footer-link-btn" id="footerRequestGameBtn">Request a Game</button>
+        <button type="button" class="footer-link-btn" id="footerMessagesBtn">Messages</button>
         <button type="button" class="footer-link-btn" id="footerUtilitiesBtn">Utilities</button>
         <a
           href="https://padlet.com/longreaf/chicken-duck-type-s026d2debd6ien9t1ket"
@@ -692,6 +709,417 @@
             <div class="requests-list" id="browserPlayersList"></div>
           </div>
         </div>
+      </div>
+    </div>
+
+    <div class="modal-backdrop dc-backdrop hidden" id="discordModal" role="dialog" aria-modal="true" aria-label="ChickenDuck Messages">
+      <div class="dc-app-shell" id="dcAppShell">
+        <aside class="dc-server-rail" aria-label="Direct Messages and Groups">
+          <button type="button" class="dc-rail-btn is-active" id="dcDmHomeBtn" title="Direct Messages" aria-label="Direct Messages">
+            <img src="./src/assets/images/image_c5d55eb4.png" alt="Direct Messages" referrerpolicy="no-referrer" />
+          </button>
+          <div class="dc-rail-sep" aria-hidden="true"></div>
+          <div class="dc-server-list" id="dcServerList"></div>
+          <button type="button" class="dc-rail-btn dc-rail-add" id="dcAddServerBtn" title="Create or Join Group" aria-label="Create or Join Group">+</button>
+        </aside>
+
+        <aside class="dc-sidebar" id="dcSidebar" aria-label="Channels and Direct Messages">
+          <div class="dc-sidebar-header">
+            <h2 class="dc-sidebar-title" id="dcSidebarTitle">Direct Messages</h2>
+            <button type="button" class="dc-icon-btn hidden" id="dcGroupSettingsBtn" title="Group Settings" aria-label="Group Settings">⚙</button>
+          </div>
+
+          <div class="dc-sidebar-scroll">
+            <div id="dcDmSidebarSection">
+              <div class="dc-dm-filter-wrap">
+                <label for="dcDmFilterInput" class="sr-only">Find or start a conversation</label>
+                <input id="dcDmFilterInput" type="search" class="dc-dm-filter" placeholder="Find a friend or group..." autocomplete="off" />
+              </div>
+              <div class="dc-sidebar-section-head">
+                <span>Direct Messages</span>
+                <button type="button" class="dc-tiny-add-btn" id="dcNewGroupDmBtn" title="Create Group DM" aria-label="Create Group DM">+</button>
+              </div>
+              <div class="dc-nav-list" id="dcDmList"></div>
+            </div>
+
+            <div id="dcChannelSidebarSection" class="hidden">
+              <p class="dc-group-topic-bar hidden" id="dcGroupTopicText"></p>
+              <div class="dc-sidebar-section-head">
+                <span>Text Channels</span>
+                <button type="button" class="dc-tiny-add-btn" id="dcCreateChannelBtn" title="Create Channel" aria-label="Create Text Channel">+</button>
+              </div>
+              <div class="dc-nav-list" id="dcChannelList"></div>
+            </div>
+          </div>
+
+          <div class="dc-user-bar">
+            <div class="dc-user-identity" id="dcUserBarIdentity" role="button" tabindex="0" aria-label="Open User Settings">
+              <div class="dc-avatar-wrap">
+                <img id="dcUserBarAvatar" class="dc-avatar-sm" src="./src/assets/images/image_c5d55eb4.png" alt="" referrerpolicy="no-referrer" />
+                <span class="dc-status-dot status-online" id="dcUserBarStatusDot" aria-hidden="true"></span>
+              </div>
+              <div class="dc-user-meta">
+                <span class="dc-user-name" id="dcUserBarName">Player</span>
+                <span class="dc-user-sub" id="dcUserBarSub">Online</span>
+              </div>
+            </div>
+            <button type="button" class="dc-icon-btn" id="dcUserSettingsBtn" title="User Settings" aria-label="User Settings">⚙</button>
+          </div>
+        </aside>
+
+        <section class="dc-chat-main" aria-label="Conversation">
+          <header class="dc-chat-header">
+            <div class="dc-chat-header-left">
+              <button type="button" class="dc-icon-btn dc-mobile-menu-btn" id="dcMobileSidebarBtn" aria-label="Toggle channels sidebar">☰</button>
+              <span class="dc-header-hash" id="dcChatHeaderPrefix">#</span>
+              <img id="dcChatHeaderAvatar" class="dc-avatar-xs hidden" src="./src/assets/images/image_c5d55eb4.png" alt="" referrerpolicy="no-referrer" />
+              <div class="dc-chat-title-wrap">
+                <h2 class="dc-chat-title" id="dcChatHeaderTitle">Direct Messages</h2>
+                <p class="dc-chat-topic hidden" id="dcChatHeaderTopic"></p>
+              </div>
+            </div>
+
+            <div class="dc-chat-header-actions">
+              <button type="button" class="dc-icon-btn" id="dcPinnedBtn" title="Pinned Messages" aria-label="Pinned Messages">Pin</button>
+              <button type="button" class="dc-icon-btn" id="dcMemberListToggleBtn" title="Toggle Member List" aria-label="Toggle Member List">Members</button>
+              <div class="dc-search-box">
+                <label for="dcMessageSearchInput" class="sr-only">Search messages</label>
+                <input id="dcMessageSearchInput" type="search" class="dc-message-search" placeholder="Search messages..." autocomplete="off" />
+              </div>
+              <button type="button" class="btn-ghost dc-close-btn" id="dcCloseWorkspaceBtn">Close</button>
+            </div>
+          </header>
+
+          <div class="dc-pinned-drawer hidden" id="dcPinnedDrawer">
+            <div class="dc-pinned-head">
+              <h3>Pinned Messages</h3>
+              <button type="button" class="footer-link-btn" id="dcClosePinnedBtn">Close</button>
+            </div>
+            <div class="dc-pinned-list" id="dcPinnedList"></div>
+          </div>
+
+          <div class="dc-messages-scroll" id="dcMessagesScroll">
+            <div class="dc-channel-welcome" id="dcChannelWelcome"></div>
+            <div class="dc-message-list" id="dcMessageList"></div>
+          </div>
+
+          <div class="dc-composer-wrap">
+            <div class="dc-reply-bar hidden" id="dcReplyBar">
+              <span id="dcReplyTargetText">Replying to Player</span>
+              <button type="button" class="footer-link-btn" id="dcCancelReplyBtn">Cancel</button>
+            </div>
+
+            <div class="dc-attachment-preview hidden" id="dcPendingAttachmentBar">
+              <span id="dcPendingAttachmentLabel">Attachment ready</span>
+              <button type="button" class="footer-link-btn" id="dcRemoveAttachmentBtn">Remove</button>
+            </div>
+
+            <div class="dc-popover hidden" id="dcEmojiPicker" aria-label="Insert Emoji"></div>
+            <div class="dc-popover dc-attach-popover hidden" id="dcAttachPopover" aria-label="Attach Media or Game">
+              <label for="dcImageUploadInput" class="dc-popover-item">Upload Image</label>
+              <input id="dcImageUploadInput" type="file" accept="image/*" class="sr-only" />
+              <div class="dc-popover-divider"></div>
+              <p class="dc-popover-label">Share Game from Catalog</p>
+              <div id="dcGameShareList" class="dc-game-share-list"></div>
+            </div>
+
+            <form class="dc-composer-box" id="dcComposerForm">
+              <button type="button" class="dc-composer-icon-btn" id="dcAttachBtn" title="Attach image or share game" aria-label="Attach image or share game">+</button>
+              <label for="dcMessageInput" class="sr-only">Message</label>
+              <textarea
+                id="dcMessageInput"
+                class="dc-message-input"
+                rows="1"
+                maxlength="1200"
+                placeholder="Select a friend or group to message..."
+              ></textarea>
+              <button type="button" class="dc-composer-icon-btn" id="dcEmojiBtn" title="Insert emoji" aria-label="Insert emoji">☺</button>
+              <button type="submit" class="btn-primary dc-send-btn" id="dcSendBtn">Send</button>
+            </form>
+          </div>
+        </section>
+
+        <aside class="dc-members-sidebar" id="dcMembersSidebar" aria-label="Members and Profile"></aside>
+      </div>
+    </div>
+
+    <div class="modal-backdrop dc-submodal-backdrop hidden" id="dcGroupCreateModal" role="dialog" aria-modal="true" aria-labelledby="dcGroupCreateTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="dcGroupCreateTitle">Create or Join a Group</h2>
+          <button type="button" class="btn-ghost" id="dcCloseGroupCreateBtn">Close</button>
+        </div>
+
+        <div class="auth-mode-tabs" role="tablist" aria-label="Group Action">
+          <button type="button" class="tab-btn is-active" id="dcGroupModeCreateBtn" role="tab" aria-selected="true">Create Group</button>
+          <button type="button" class="tab-btn" id="dcGroupModeJoinBtn" role="tab" aria-selected="false">Join by Invite</button>
+        </div>
+
+        <form id="dcGroupCreateForm" class="modal-form">
+          <div class="profile-avatar-editor">
+            <img
+              id="dcNewGroupPfpPreview"
+              class="profile-avatar profile-avatar-md"
+              src="./src/assets/images/image_c5d55eb4.png"
+              alt="Group picture preview"
+              referrerpolicy="no-referrer"
+            />
+            <div class="avatar-editor-controls">
+              <div class="utility-actions">
+                <label for="dcNewGroupPfpInput" class="btn-secondary file-trigger-btn">Upload Group PFP</label>
+                <input id="dcNewGroupPfpInput" type="file" accept="image/*" class="sr-only" />
+              </div>
+              <div class="avatar-presets" id="dcNewGroupPfpPresets"></div>
+            </div>
+          </div>
+
+          <div class="form-split">
+            <div class="form-row">
+              <label for="dcNewGroupNameInput">Group Name</label>
+              <input id="dcNewGroupNameInput" type="text" required maxlength="40" placeholder="e.g. Squad Hub" />
+            </div>
+            <div class="form-row">
+              <label for="dcNewGroupKindSelect">Group Style</label>
+              <select id="dcNewGroupKindSelect">
+                <option value="server">Group Server (#channels)</option>
+                <option value="groupdm">Group DM</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label for="dcNewGroupTopicInput">Group Topic (optional)</label>
+            <input id="dcNewGroupTopicInput" type="text" maxlength="100" placeholder="What is this group about?" />
+          </div>
+
+          <div class="form-row">
+            <label>Invite Friends</label>
+            <div class="dc-checklist" id="dcGroupFriendsChecklist"></div>
+          </div>
+
+          <p class="form-error hidden" id="dcGroupCreateError"></p>
+          <div class="modal-actions">
+            <button type="button" class="btn-secondary" id="dcCancelGroupCreateBtn">Cancel</button>
+            <button type="submit" class="btn-primary">Create Group</button>
+          </div>
+        </form>
+
+        <form id="dcGroupJoinForm" class="modal-form hidden">
+          <div class="form-row">
+            <label for="dcJoinInviteCodeInput">Group Invite Code</label>
+            <input id="dcJoinInviteCodeInput" type="text" required maxlength="24" placeholder="e.g. CD-SQUAD1" />
+          </div>
+          <p class="modal-intro">
+            Ask a group member for their invite code inside Group Settings to join their channels on this browser.
+          </p>
+          <p class="form-error hidden" id="dcGroupJoinError"></p>
+          <div class="modal-actions">
+            <button type="button" class="btn-secondary" id="dcCancelGroupJoinBtn">Cancel</button>
+            <button type="submit" class="btn-primary">Join Group</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="modal-backdrop dc-submodal-backdrop hidden" id="dcGroupSettingsModal" role="dialog" aria-modal="true" aria-labelledby="dcGroupSettingsTitle">
+      <div class="modal-card modal-card-wide">
+        <div class="modal-head">
+          <h2 id="dcGroupSettingsTitle">Group Settings</h2>
+          <button type="button" class="btn-ghost" id="dcCloseGroupSettingsBtn">Close</button>
+        </div>
+
+        <form id="dcGroupSettingsForm" class="modal-form">
+          <div class="profile-avatar-editor">
+            <img
+              id="dcEditGroupPfpPreview"
+              class="profile-avatar profile-avatar-lg"
+              src="./src/assets/images/image_c5d55eb4.png"
+              alt="Group profile picture"
+              referrerpolicy="no-referrer"
+            />
+            <div class="avatar-editor-controls">
+              <div class="utility-actions">
+                <label for="dcEditGroupPfpInput" class="btn-secondary file-trigger-btn">Change Group PFP</label>
+                <input id="dcEditGroupPfpInput" type="file" accept="image/*" class="sr-only" />
+                <button type="button" class="btn-ghost" id="dcResetGroupPfpBtn">Use Default</button>
+              </div>
+              <div class="avatar-presets" id="dcEditGroupPfpPresets"></div>
+            </div>
+          </div>
+
+          <div class="form-split">
+            <div class="form-row">
+              <label for="dcEditGroupNameInput">Group Name</label>
+              <input id="dcEditGroupNameInput" type="text" required maxlength="40" />
+            </div>
+            <div class="form-row">
+              <label for="dcGroupInviteCodeReadonly">Invite Code</label>
+              <div class="inline-field-row">
+                <input id="dcGroupInviteCodeReadonly" type="text" readonly />
+                <button type="button" class="btn-secondary" id="dcCopyInviteCodeBtn">Copy</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label for="dcEditGroupTopicInput">Topic / Description</label>
+            <input id="dcEditGroupTopicInput" type="text" maxlength="100" placeholder="Add a group description..." />
+          </div>
+
+          <div class="requests-section" id="dcManageChannelsSection">
+            <div class="requests-head">
+              <h3 class="requests-title">Text Channels</h3>
+            </div>
+            <div class="inline-field-row">
+              <input id="dcAddChannelInput" type="text" maxlength="28" placeholder="new-channel-name" />
+              <button type="button" class="btn-secondary" id="dcAddChannelSettingsBtn">Add Channel</button>
+            </div>
+            <div class="requests-list" id="dcSettingsChannelsList"></div>
+          </div>
+
+          <div class="requests-section">
+            <div class="requests-head">
+              <h3 class="requests-title">Add Friends to Group</h3>
+            </div>
+            <div class="requests-list" id="dcSettingsInviteFriendsList"></div>
+          </div>
+
+          <p class="form-error hidden" id="dcGroupSettingsError"></p>
+          <p class="form-success hidden" id="dcGroupSettingsSuccess"></p>
+
+          <div class="modal-actions">
+            <button type="button" class="btn-ghost" id="dcLeaveOrDeleteGroupBtn">Leave Group</button>
+            <button type="submit" class="btn-primary">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="modal-backdrop dc-submodal-backdrop hidden" id="dcUserSettingsModal" role="dialog" aria-modal="true" aria-labelledby="dcUserSettingsHeading">
+      <div class="dc-settings-shell">
+        <aside class="dc-settings-nav" aria-label="User Settings Categories">
+          <p class="dc-settings-kicker">User Settings</p>
+          <button type="button" class="dc-settings-tab is-active" data-settings-tab="account">My Account</button>
+          <button type="button" class="dc-settings-tab" data-settings-tab="appearance">Appearance</button>
+          <button type="button" class="dc-settings-tab" data-settings-tab="privacy">Chat &amp; Privacy</button>
+          <div class="dc-rail-sep" aria-hidden="true"></div>
+          <button type="button" class="dc-settings-tab dc-settings-danger" id="dcSettingsLogoutBtn">Log Out</button>
+        </aside>
+
+        <section class="dc-settings-content">
+          <div class="modal-head">
+            <h2 id="dcUserSettingsHeading">My Account</h2>
+            <button type="button" class="btn-ghost" id="dcCloseUserSettingsBtn">ESC</button>
+          </div>
+
+          <form id="dcSettingsForm" class="modal-form">
+            <div id="dcSettingsTabAccount" class="dc-settings-panel">
+              <div class="profile-avatar-editor">
+                <img
+                  id="dcSettingsAvatarPreview"
+                  class="profile-avatar profile-avatar-lg"
+                  src="./src/assets/images/image_c5d55eb4.png"
+                  alt="Your avatar"
+                  referrerpolicy="no-referrer"
+                />
+                <div class="avatar-editor-controls">
+                  <div class="utility-actions">
+                    <label for="dcSettingsAvatarInput" class="btn-secondary file-trigger-btn">Change Avatar</label>
+                    <input id="dcSettingsAvatarInput" type="file" accept="image/*" class="sr-only" />
+                  </div>
+                  <p class="utility-desc">Updates your profile picture across ChickenDuck and all messages.</p>
+                </div>
+              </div>
+
+              <div class="form-split">
+                <div class="form-row">
+                  <label for="dcSettingsDisplayName">Display Name</label>
+                  <input id="dcSettingsDisplayName" type="text" maxlength="30" />
+                </div>
+                <div class="form-row">
+                  <label for="dcSettingsStatusSelect">Online Status</label>
+                  <select id="dcSettingsStatusSelect">
+                    <option value="online">Online</option>
+                    <option value="idle">Idle</option>
+                    <option value="dnd">Do Not Disturb</option>
+                    <option value="invisible">Invisible</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <label for="dcSettingsCustomStatus">Custom Status</label>
+                <input id="dcSettingsCustomStatus" type="text" maxlength="60" placeholder="e.g. Playing 1v1.LOL" />
+              </div>
+
+              <div class="form-row">
+                <label for="dcSettingsBio">About Me</label>
+                <textarea id="dcSettingsBio" rows="2" maxlength="140" placeholder="Write a short bio..."></textarea>
+              </div>
+            </div>
+
+            <div id="dcSettingsTabAppearance" class="dc-settings-panel hidden">
+              <div class="form-split">
+                <div class="form-row">
+                  <label for="dcSettingsDensitySelect">Message Display</label>
+                  <select id="dcSettingsDensitySelect">
+                    <option value="cozy">Cozy (with avatars)</option>
+                    <option value="compact">Compact</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label for="dcSettingsFontSizeSelect">Chat Font Size</label>
+                  <select id="dcSettingsFontSizeSelect">
+                    <option value="14">14px</option>
+                    <option value="15">15px (Default)</option>
+                    <option value="16">16px</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <label for="dcSettingsTimeFormatSelect">Timestamp Format</label>
+                <select id="dcSettingsTimeFormatSelect">
+                  <option value="12h">12-hour (3:15 PM)</option>
+                  <option value="24h">24-hour (15:15)</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="dcSettingsTabPrivacy" class="dc-settings-panel hidden">
+              <label class="dc-toggle-row">
+                <span>
+                  <strong>Press Enter to Send</strong>
+                  <small>When off, use Ctrl+Enter or the Send button so Enter adds a new line.</small>
+                </span>
+                <input id="dcSettingsEnterSend" type="checkbox" checked />
+              </label>
+
+              <label class="dc-toggle-row">
+                <span>
+                  <strong>Allow Direct Messages from Group Members</strong>
+                  <small>Let anyone sharing a group with you open a direct message thread.</small>
+                </span>
+                <input id="dcSettingsAllowGroupDms" type="checkbox" checked />
+              </label>
+
+              <label class="dc-toggle-row">
+                <span>
+                  <strong>Show Unread Indicators</strong>
+                  <small>Highlight channels and groups with unread messages.</small>
+                </span>
+                <input id="dcSettingsShowUnread" type="checkbox" checked />
+              </label>
+            </div>
+
+            <p class="form-error hidden" id="dcSettingsError"></p>
+            <p class="form-success hidden" id="dcSettingsSuccess"></p>
+
+            <div class="modal-actions">
+              <button type="button" class="btn-secondary" id="dcSettingsCancelBtn">Cancel</button>
+              <button type="submit" class="btn-primary">Save Settings</button>
+            </div>
+          </form>
+        </section>
       </div>
     </div>
 

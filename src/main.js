@@ -1,3 +1,5 @@
+import { createDiscordModule } from './messaging.js';
+
 const STORAGE_FAVS = 'arcadedeck_favorites';
 const STORAGE_RECENT = 'arcadedeck_recent';
 const STORAGE_CUSTOM = 'arcadedeck_custom_games';
@@ -6,8 +8,23 @@ const STORAGE_SESSION = 'arcadedeck_session';
 const STORAGE_REQUESTS = 'arcadedeck_requests';
 const STORAGE_UTILS = 'arcadedeck_utilities';
 
+let discord = null;
+
 const DEFAULT_TITLE = 'ChickenDuck — Unblocked Browser Games';
 const DEFAULT_FAVICON = './src/assets/images/image_c5d55eb4.png';
+const FALLBACK_CATALOG_GAMES = [
+  {
+    id: '1v1-lol',
+    title: '1v1.LOL',
+    category: 'Action',
+    controls: 'WASD + Mouse',
+    description: 'Competitive third-person building and arena shooter where you construct cover and duel opponents.',
+    coverImage: './src/assets/images/image_ce87ad42.png',
+    aspectRatio: '16/10',
+    featured: true,
+    iframe: '<iframe src="https://1v1lolreloaded.com/index.html" allowfullscreen="true" border="0" frameborder="0" scrolling="no"></iframe>',
+  },
+];
 
 function makeSvgIcon(bg, fg, letter) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="${bg}"/><text x="32" y="43" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="700" font-size="34" fill="${fg}">${letter}</text></svg>`;
@@ -84,6 +101,7 @@ const els = {
   favoriteActiveBtn: document.getElementById('favoriteActiveBtn'),
   reloadFrameBtn: document.getElementById('reloadFrameBtn'),
   fullscreenBtn: document.getElementById('fullscreenBtn'),
+  catalogSection: document.getElementById('catalogSection'),
   categoryTabs: Array.from(document.querySelectorAll('.tab-btn[data-category]')),
   searchInput: document.getElementById('searchInput'),
   catalogHeading: document.getElementById('catalogHeading'),
@@ -93,6 +111,7 @@ const els = {
   emptyTitle: document.getElementById('emptyTitle'),
   emptyDesc: document.getElementById('emptyDesc'),
   resetFiltersBtn: document.getElementById('resetFiltersBtn'),
+  emptyAddGameBtn: document.getElementById('emptyAddGameBtn'),
   authModal: document.getElementById('authModal'),
   authModalTitle: document.getElementById('authModalTitle'),
   authModalIntro: document.getElementById('authModalIntro'),
@@ -191,6 +210,10 @@ const els = {
   friendsListHeading: document.getElementById('friendsListHeading'),
   friendsList: document.getElementById('friendsList'),
   browserPlayersList: document.getElementById('browserPlayersList'),
+  openMessagesBtn: document.getElementById('openMessagesBtn'),
+  heroOpenMessagesBtn: document.getElementById('heroOpenMessagesBtn'),
+  toolbarMessagesBtn: document.getElementById('toolbarMessagesBtn'),
+  footerMessagesBtn: document.getElementById('footerMessagesBtn'),
 };
 
 function readJson(key, fallback) {
@@ -461,19 +484,26 @@ function renderGamesGrid() {
     if (allGames.length === 0) {
       els.emptyTitle.textContent = 'No games in library';
       els.emptyDesc.textContent = 'Add a game using an iframe tag or URL, or populate games.json directly.';
-      els.resetFiltersBtn.textContent = 'Add Game';
+      els.resetFiltersBtn.classList.add('hidden');
+      els.emptyAddGameBtn.classList.remove('hidden');
     } else if (state.activeView === 'recent') {
       els.emptyTitle.textContent = 'No play history yet';
       els.emptyDesc.textContent = 'Launch any game from the catalog to record it in your history.';
       els.resetFiltersBtn.textContent = 'Browse All Games';
+      els.resetFiltersBtn.classList.remove('hidden');
+      els.emptyAddGameBtn.classList.add('hidden');
     } else if (state.activeView === 'favorites') {
       els.emptyTitle.textContent = 'No favorites saved yet';
       els.emptyDesc.textContent = 'Click the star on any game card to save it to your favorites.';
       els.resetFiltersBtn.textContent = 'Browse All Games';
+      els.resetFiltersBtn.classList.remove('hidden');
+      els.emptyAddGameBtn.classList.add('hidden');
     } else {
-      els.emptyTitle.textContent = 'No matching games found';
-      els.emptyDesc.textContent = 'Try clearing your search query or switching back to all categories.';
-      els.resetFiltersBtn.textContent = 'Reset Filters';
+      els.emptyTitle.textContent = `No ${state.activeCategory === 'All' ? 'matching' : state.activeCategory} games found`;
+      els.emptyDesc.textContent = 'Switch back to All Games or add your own custom iframe game to this category.';
+      els.resetFiltersBtn.textContent = 'Show All Games';
+      els.resetFiltersBtn.classList.remove('hidden');
+      els.emptyAddGameBtn.classList.remove('hidden');
     }
     els.emptyState.classList.remove('hidden');
     return;
@@ -704,15 +734,28 @@ function closePlayer() {
   els.accountHero.classList.remove('hidden');
 }
 
-function setActiveView(view) {
+function setActiveView(view, opts = {}) {
   state.activeView = view;
+  state.activeCategory = 'All';
+  if (view === 'all' && opts.resetSearch) {
+    state.searchQuery = '';
+    els.searchInput.value = '';
+  }
   els.navLinks.forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.view === view);
+  });
+  els.categoryTabs.forEach((btn) => {
+    const active = btn.dataset.category === 'All';
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
   });
   if (state.activeGameId) {
     closePlayer();
   }
   renderGamesGrid();
+  if (opts.scroll && els.catalogSection) {
+    els.catalogSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 }
 
 function setActiveCategory(category) {
@@ -836,8 +879,11 @@ async function processAuthSubmission(usernameInput, passwordInput, confirmInput,
   renderGamesGrid();
 }
 
-function openAuthModal(mode = 'login') {
+function openAuthModal(mode = 'login', customIntro = null) {
   setAuthMode(mode);
+  if (customIntro) {
+    els.authModalIntro.textContent = customIntro;
+  }
   els.authModal.classList.remove('hidden');
   els.authUsernameInput.focus();
 }
@@ -900,6 +946,7 @@ function updateUserAvatar(avatarDataUrl) {
   els.profileAvatarPreview.src = account.avatar;
   renderAvatarPresets(account.avatar, account.username);
   syncAccountUI();
+  discord?.refreshIfOpen?.();
   els.profileError.classList.add('hidden');
   els.profileSuccess.textContent = 'Profile picture updated.';
   els.profileSuccess.classList.remove('hidden');
@@ -1080,6 +1127,7 @@ function sendFriendRequest(rawTarget) {
   els.friendSuccess.classList.remove('hidden');
   syncAccountUI();
   renderFriendsPanel();
+  discord?.refreshIfOpen?.();
 }
 
 function acceptFriendRequest(senderKey) {
@@ -1103,6 +1151,7 @@ function acceptFriendRequest(senderKey) {
   saveAccounts(accounts);
   syncAccountUI();
   renderFriendsPanel();
+  discord?.refreshIfOpen?.();
 }
 
 function declineFriendRequest(senderKey) {
@@ -1122,6 +1171,7 @@ function declineFriendRequest(senderKey) {
   saveAccounts(accounts);
   syncAccountUI();
   renderFriendsPanel();
+  discord?.refreshIfOpen?.();
 }
 
 function removeFriend(friendKey) {
@@ -1142,6 +1192,7 @@ function removeFriend(friendKey) {
   els.friendDetailCard.classList.add('hidden');
   syncAccountUI();
   renderFriendsPanel();
+  discord?.refreshIfOpen?.();
 }
 
 function createPersonRow(account, subtitleText, buttons) {
@@ -1227,6 +1278,15 @@ function renderFriendsPanel() {
     els.friendsList.appendChild(empty);
   } else {
     for (const { key, acc } of friends) {
+      const msgBtn = document.createElement('button');
+      msgBtn.type = 'button';
+      msgBtn.className = 'btn-primary';
+      msgBtn.textContent = 'Message';
+      msgBtn.addEventListener('click', () => {
+        closeProfileModal();
+        discord?.openWorkspace({ dmTargetKey: key });
+      });
+
       const viewBtn = document.createElement('button');
       viewBtn.type = 'button';
       viewBtn.className = 'btn-secondary';
@@ -1240,7 +1300,7 @@ function renderFriendsPanel() {
       removeBtn.addEventListener('click', () => removeFriend(key));
 
       const sub = acc.bio || `${acc.recent.length} played · ${acc.favorites.length} favorites`;
-      els.friendsList.appendChild(createPersonRow(acc, sub, [viewBtn, removeBtn]));
+      els.friendsList.appendChild(createPersonRow(acc, sub, [msgBtn, viewBtn, removeBtn]));
     }
   }
 
@@ -1416,6 +1476,7 @@ function exportBackupJson() {
     customGames: state.customGames,
     requests: state.requests,
     utilities: state.utilities,
+    discord: discord ? discord.getExportPayload() : undefined,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -1466,6 +1527,9 @@ async function importBackupFile(file) {
       state.utilities = { ...state.utilities, ...parsed.utilities };
       saveJson(STORAGE_UTILS, state.utilities);
     }
+    if (parsed.discord && discord) {
+      discord.importPayload(parsed.discord);
+    }
 
     loadUserData();
     applyTabCloak();
@@ -1486,15 +1550,17 @@ async function importBackupFile(file) {
 function bindEvents() {
   els.brandHome.addEventListener('click', (e) => {
     e.preventDefault();
-    setActiveView('all');
-    setActiveCategory('All');
-    els.searchInput.value = '';
-    state.searchQuery = '';
-    renderGamesGrid();
+    setActiveView('all', { resetSearch: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
   els.navLinks.forEach((btn) => {
-    btn.addEventListener('click', () => setActiveView(btn.dataset.view));
+    btn.addEventListener('click', () => {
+      setActiveView(btn.dataset.view, {
+        resetSearch: btn.dataset.view === 'all',
+        scroll: true,
+      });
+    });
   });
 
   els.categoryTabs.forEach((btn) => {
@@ -1511,13 +1577,10 @@ function bindEvents() {
       openAddModal();
       return;
     }
-    state.activeView = 'all';
-    state.activeCategory = 'All';
-    state.searchQuery = '';
-    els.searchInput.value = '';
-    setActiveView('all');
-    setActiveCategory('All');
+    setActiveView('all', { resetSearch: true });
   });
+
+  els.emptyAddGameBtn.addEventListener('click', openAddModal);
 
   els.randomGameBtn.addEventListener('click', () => {
     const games = getAllGames();
@@ -1600,6 +1663,7 @@ function bindEvents() {
     accounts[key] = account;
     saveAccounts(accounts);
     syncAccountUI();
+    discord?.refreshIfOpen?.();
     els.profileSuccess.textContent = 'Profile saved.';
     els.profileSuccess.classList.remove('hidden');
   });
@@ -1625,8 +1689,8 @@ function bindEvents() {
     );
   });
 
-  els.viewHistoryBtn.addEventListener('click', () => setActiveView('recent'));
-  els.viewFavoritesBtn.addEventListener('click', () => setActiveView('favorites'));
+  els.viewHistoryBtn.addEventListener('click', () => setActiveView('recent', { scroll: true }));
+  els.viewFavoritesBtn.addEventListener('click', () => setActiveView('favorites', { scroll: true }));
   els.logoutBtn.addEventListener('click', logoutAccount);
 
   els.authTabLogin.addEventListener('click', () => setAuthMode('login'));
@@ -1880,6 +1944,11 @@ function bindEvents() {
     if (file) importBackupFile(file);
   });
 
+  els.openMessagesBtn.addEventListener('click', () => discord?.openWorkspace());
+  els.heroOpenMessagesBtn.addEventListener('click', () => discord?.openWorkspace());
+  els.toolbarMessagesBtn.addEventListener('click', () => discord?.openWorkspace());
+  els.footerMessagesBtn.addEventListener('click', () => discord?.openWorkspace());
+
   window.addEventListener('keydown', (e) => {
     const target = e.target;
     const isTyping =
@@ -1897,6 +1966,7 @@ function bindEvents() {
 
     if (e.key === 'Escape') {
       if (state.isPanicOpen) togglePanicScreen(false);
+      else if (discord?.handleEscape()) return;
       else if (!els.profileModal.classList.contains('hidden')) closeProfileModal();
       else if (!els.utilitiesModal.classList.contains('hidden')) closeUtilitiesModal();
       else if (!els.authModal.classList.contains('hidden')) closeAuthModal();
@@ -1930,16 +2000,31 @@ async function init() {
   loadUserData();
   applyTabCloak();
   applyAspectRatio(state.utilities.aspectRatio);
+  discord = createDiscordModule({
+    defaultAvatar: DEFAULT_FAVICON,
+    getAccounts,
+    saveAccounts,
+    ensureAccountShape,
+    getCurrentUser: () => state.currentUser,
+    getAllGames,
+    compressImage: compressAvatarImage,
+    escapeHtml,
+    openAuthModal,
+    openProfileModal,
+    launchGame,
+    logoutAccount,
+    syncAccountUI,
+  });
   bindEvents();
 
   try {
     const response = await fetch('./games.json');
     if (!response.ok) throw new Error('Failed to load games.json');
     const data = await response.json();
-    state.catalog = Array.isArray(data.games) ? data.games : [];
+    state.catalog = Array.isArray(data.games) && data.games.length > 0 ? data.games : [...FALLBACK_CATALOG_GAMES];
   } catch (err) {
-    els.catalogCount.textContent = 'Error loading games.json';
-    console.error(err);
+    state.catalog = [...FALLBACK_CATALOG_GAMES];
+    console.warn('Loaded built-in game catalog fallback:', err);
   }
 
   renderGamesGrid();
