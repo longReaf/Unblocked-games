@@ -34,6 +34,7 @@
       />
       <div class="site-wallpaper-scrim"></div>
     </div>
+    <div class="rgb-viewport-frame" aria-hidden="true"></div>
 
     <header class="site-header">
       <a href="#top" class="brand-wordmark" id="brandHome">
@@ -115,14 +116,15 @@
       </section>
 
       <section class="account-hero rgb-frame" id="accountHero" aria-label="Account Sign In and Benefits">
-        <img
-          class="account-hero-bg"
-          src="./src/assets/images/image_4dc9a229.png"
-          alt=""
-          aria-hidden="true"
-          referrerpolicy="no-referrer"
-        />
-        <div class="account-hero-scrim" aria-hidden="true"></div>
+        <div class="account-hero-media" aria-hidden="true">
+          <img
+            class="account-hero-bg"
+            src="./src/assets/images/image_4dc9a229.png"
+            alt=""
+            referrerpolicy="no-referrer"
+          />
+          <div class="account-hero-scrim"></div>
+        </div>
         <div class="account-topics-col">
           <p class="hero-kicker">Player Accounts</p>
           <h1 class="hero-heading">Sign In to Save Your Game History</h1>
@@ -300,6 +302,7 @@
         <button type="button" class="footer-link-btn" id="footerRequestGameBtn">Request a Game</button>
         <button type="button" class="footer-link-btn" id="footerMessagesBtn">Messages</button>
         <button type="button" class="footer-link-btn" id="footerUtilitiesBtn">Utilities</button>
+        <button type="button" class="footer-link-btn" id="footerDownloadCodeBtn">Download Site Code</button>
         <a
           href="https://padlet.com/longreaf/chicken-duck-type-s026d2debd6ien9t1ket"
           target="_blank"
@@ -565,6 +568,21 @@
               <button type="button" class="btn-secondary" id="exportBackupBtn">Export Backup (.json)</button>
               <label for="importBackupInput" class="btn-secondary file-trigger-btn">Import Backup (.json)</label>
               <input id="importBackupInput" type="file" accept="application/json,.json" class="sr-only" />
+            </div>
+          </section>
+
+          <section class="utility-block" aria-labelledby="sourceCodeSectionTitle">
+            <div class="utility-head">
+              <div>
+                <h3 class="utility-title" id="sourceCodeSectionTitle">Download Entire Site Code</h3>
+                <p class="utility-desc">
+                  Download every HTML, CSS, JavaScript, and JSON file labeled in one file, or as a merged single-file HTML bundle.
+                </p>
+              </div>
+            </div>
+            <div class="utility-actions">
+              <button type="button" class="btn-primary" id="downloadLabeledCodeBtn">Download All Code (Labeled .txt)</button>
+              <button type="button" class="btn-secondary" id="downloadSingleHtmlBtn">Download Single-File HTML (.html)</button>
             </div>
             <p class="form-error hidden" id="utilityStatusError"></p>
             <p class="form-success hidden" id="utilityStatusSuccess"></p>

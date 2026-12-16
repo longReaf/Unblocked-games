@@ -174,6 +174,9 @@ const els = {
   launchPanicFromModalBtn: document.getElementById('launchPanicFromModalBtn'),
   exportBackupBtn: document.getElementById('exportBackupBtn'),
   importBackupInput: document.getElementById('importBackupInput'),
+  footerDownloadCodeBtn: document.getElementById('footerDownloadCodeBtn'),
+  downloadLabeledCodeBtn: document.getElementById('downloadLabeledCodeBtn'),
+  downloadSingleHtmlBtn: document.getElementById('downloadSingleHtmlBtn'),
   utilityStatusError: document.getElementById('utilityStatusError'),
   utilityStatusSuccess: document.getElementById('utilityStatusSuccess'),
   panicScreen: document.getElementById('panicScreen'),
@@ -1547,6 +1550,165 @@ async function importBackupFile(file) {
   }
 }
 
+function triggerTextDownload(filename, content, mimeType = 'text/plain;charset=utf-8') {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function fetchSiteSourceFiles() {
+  try {
+    const res = await fetch('./site-source.json', { cache: 'no-store' });
+    if (res.ok) {
+      const bundle = await res.json();
+      if (bundle && Array.isArray(bundle.files) && bundle.files.length > 0) {
+        return bundle.files;
+      }
+    }
+  } catch {
+    // Fallback to direct static file fetches below
+  }
+
+  const paths = [
+    { path: 'index.html', label: 'HTML Structure (index.html)' },
+    { path: 'src/styles.css', label: 'Stylesheet & RGB Border Theme (src/styles.css)' },
+    { path: 'src/main.js', label: 'Main App, Catalog, Accounts & Utilities (src/main.js)' },
+    { path: 'src/messaging.js', label: 'Discord-Style Messaging & Groups (src/messaging.js)' },
+    { path: 'games.json', label: 'Game Catalog JSON (games.json)' },
+  ];
+
+  const fetched = [];
+  for (const item of paths) {
+    const resp = await fetch(`./${item.path}`, { cache: 'no-store' });
+    if (!resp.ok) throw new Error(`Could not load ${item.path}`);
+    fetched.push({
+      path: item.path,
+      label: item.label,
+      content: await resp.text(),
+    });
+  }
+  return fetched;
+}
+
+async function downloadLabeledSiteCode() {
+  els.utilityStatusError.classList.add('hidden');
+  els.utilityStatusSuccess.classList.add('hidden');
+  const prevText = els.downloadLabeledCodeBtn.textContent;
+  els.downloadLabeledCodeBtn.disabled = true;
+  els.downloadLabeledCodeBtn.textContent = 'Preparing...';
+
+  try {
+    const files = await fetchSiteSourceFiles();
+    const header = [
+      'CHICKENDUCK — COMPLETE SITE SOURCE CODE',
+      `Exported: ${new Date().toISOString()}`,
+      `Files Included: ${files.map((f) => f.path).join(', ')}`,
+      '',
+    ].join('\n');
+
+    const body = files
+      .map((f, idx) => {
+        const lineCount = f.content.split('\n').length;
+        const bar = '='.repeat(76);
+        return `${bar}\n[FILE ${idx + 1}/${files.length}] ${f.path} — ${f.label} (${lineCount} lines)\n${bar}\n${f.content}`;
+      })
+      .join('\n\n\n');
+
+    triggerTextDownload('chickenduck-full-code.txt', `${header}\n${body}\n`, 'text/plain;charset=utf-8');
+    els.utilityStatusSuccess.textContent = `Downloaded chickenduck-full-code.txt with all ${files.length} labeled source files.`;
+    els.utilityStatusSuccess.classList.remove('hidden');
+  } catch (err) {
+    els.utilityStatusError.textContent = err?.message || 'Unable to bundle site source files.';
+    els.utilityStatusError.classList.remove('hidden');
+  } finally {
+    els.downloadLabeledCodeBtn.disabled = false;
+    els.downloadLabeledCodeBtn.textContent = prevText;
+  }
+}
+
+async function downloadSingleFileHtml() {
+  els.utilityStatusError.classList.add('hidden');
+  els.utilityStatusSuccess.classList.add('hidden');
+  const prevText = els.downloadSingleHtmlBtn.textContent;
+  els.downloadSingleHtmlBtn.disabled = true;
+  els.downloadSingleHtmlBtn.textContent = 'Bundling...';
+
+  try {
+    const files = await fetchSiteSourceFiles();
+    const byPath = new Map(files.map((f) => [f.path, f.content]));
+    let html = byPath.get('index.html');
+    const css = byPath.get('src/styles.css');
+    const mainJs = byPath.get('src/main.js');
+    const msgJs = byPath.get('src/messaging.js');
+    const gamesJson = byPath.get('games.json');
+
+    if (!html || !css || !mainJs || !msgJs) {
+      throw new Error('Missing core HTML/CSS/JS source files for single-file export.');
+    }
+
+    const safeCss = css.replace(/<\/style>/gi, '<\\/style>');
+    const cleanMsgJs = msgJs
+      .replace(/^export\s+const\s+STORAGE_DISCORD/m, 'const STORAGE_DISCORD')
+      .replace(/^export\s+function\s+createDiscordModule/m, 'function createDiscordModule');
+    const cleanMainJs = mainJs.replace(/^\s*import\s*\{\s*createDiscordModule\s*\}\s*from\s*['"]\.\/messaging\.js['"];\s*\n?/m, '');
+
+    const combinedJs = [
+      '/* ==========================================================================',
+      '   [PART 1] GAMES CATALOG DATA (games.json)',
+      '   ========================================================================== */',
+      `const INLINE_GAMES_CATALOG = ${gamesJson ? gamesJson.trim() : '{"games": []}'};`,
+      '',
+      '/* ==========================================================================',
+      '   [PART 2] DISCORD-STYLE MESSAGING & GROUPS (src/messaging.js)',
+      '   ========================================================================== */',
+      cleanMsgJs,
+      '',
+      '/* ==========================================================================',
+      '   [PART 3] MAIN APPLICATION, ACCOUNTS & UTILITIES (src/main.js)',
+      '   ========================================================================== */',
+      cleanMainJs.replace(
+        "const response = await fetch('./games.json');",
+        "const response = { ok: true, json: async () => INLINE_GAMES_CATALOG };"
+      ),
+    ]
+      .join('\n')
+      .replace(/<\/script>/gi, '<\\/script>');
+
+    const labeledStyleTag = [
+      '<!-- [CSS] src/styles.css -->',
+      '    <style>',
+      safeCss,
+      '    </style>',
+    ].join('\n');
+
+    const labeledScriptTag = [
+      '<!-- [JS] games.json + src/messaging.js + src/main.js -->',
+      '    <script type="module">',
+      combinedJs,
+      '    </script>',
+    ].join('\n');
+
+    html = html.replace(/<link\s+rel="stylesheet"\s+href="\.\/src\/styles\.css"\s*\/?>/i, () => labeledStyleTag);
+    html = html.replace(/<script\s+type="module"\s+src="\.\/src\/main\.js"><\/script>/i, () => labeledScriptTag);
+
+    triggerTextDownload('chickenduck-singlefile.html', html, 'text/html;charset=utf-8');
+    els.utilityStatusSuccess.textContent = 'Downloaded chickenduck-singlefile.html (all HTML, CSS, JS, and games.json merged and labeled).';
+    els.utilityStatusSuccess.classList.remove('hidden');
+  } catch (err) {
+    els.utilityStatusError.textContent = err?.message || 'Unable to build single-file HTML bundle.';
+    els.utilityStatusError.classList.remove('hidden');
+  } finally {
+    els.downloadSingleHtmlBtn.disabled = false;
+    els.downloadSingleHtmlBtn.textContent = prevText;
+  }
+}
+
 function bindEvents() {
   els.brandHome.addEventListener('click', (e) => {
     e.preventDefault();
@@ -1943,6 +2105,9 @@ function bindEvents() {
     const file = e.target.files?.[0];
     if (file) importBackupFile(file);
   });
+  els.downloadLabeledCodeBtn.addEventListener('click', downloadLabeledSiteCode);
+  els.downloadSingleHtmlBtn.addEventListener('click', downloadSingleFileHtml);
+  els.footerDownloadCodeBtn.addEventListener('click', openUtilitiesModal);
 
   els.openMessagesBtn.addEventListener('click', () => discord?.openWorkspace());
   els.heroOpenMessagesBtn.addEventListener('click', () => discord?.openWorkspace());
