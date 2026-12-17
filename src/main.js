@@ -1,4 +1,7 @@
 import { createDiscordModule } from './messaging.js';
+import { initArenaDecorations, observeReveals } from './arenaFx.js';
+import { createAdminModule } from './admin.js';
+import { createChessArenaModule } from './chess/chessArena.js';
 
 const STORAGE_FAVS = 'arcadedeck_favorites';
 const STORAGE_RECENT = 'arcadedeck_recent';
@@ -9,6 +12,13 @@ const STORAGE_REQUESTS = 'arcadedeck_requests';
 const STORAGE_UTILS = 'arcadedeck_utilities';
 
 let discord = null;
+let admin = null;
+let chessArena = null;
+let utilitiesSessionToken = null;
+
+function isUtilitiesUnlocked() {
+  return typeof utilitiesSessionToken === 'string' && utilitiesSessionToken.length > 0;
+}
 
 const DEFAULT_TITLE = 'ChickenDuck — Unblocked Browser Games';
 const DEFAULT_FAVICON = './src/assets/images/image_c5d55eb4.png';
@@ -23,6 +33,83 @@ const FALLBACK_CATALOG_GAMES = [
     aspectRatio: '16/10',
     featured: true,
     iframe: '<iframe src="https://1v1lolreloaded.com/index.html" allowfullscreen="true" border="0" frameborder="0" scrolling="no"></iframe>',
+  },
+  {
+    id: 'vex-5',
+    title: 'Vex 5',
+    category: 'Arcade',
+    controls: 'Arrow Keys / WASD',
+    description: 'Fast-paced stickman parkour platformer packed with deadly traps, wall jumps, zip lines, and precision obstacle acts.',
+    coverImage: '/assets/aistudio/image_d5adc354.png',
+    aspectRatio: '16/10',
+    featured: false,
+    iframe: '<iframe id="innerFrame" name="innerFrame" sandbox="allow-scripts allow-popups allow-forms allow-same-origin allow-popups-to-escape-sandbox allow-downloads allow-storage-access-by-user-activation" frameborder="0" allowfullscreen="" src="https://rb.gy/xbk9nq" style="overflow: auto;"></iframe>',
+  },
+  {
+    id: 'flappy-bird',
+    title: 'Flappy Bird',
+    category: 'Arcade',
+    controls: 'Space / Click / Tap',
+    description: 'Classic one-tap arcade flyer where you time every flap to thread between endless green pipes and chase a new high score.',
+    coverImage: '/assets/aistudio/image_f174ab99.png',
+    aspectRatio: '16/10',
+    featured: false,
+    iframe: '<iframe id="iframehtml5" width="100%" height="700" frameborder="0" border="0" scrolling="no" class="iframe-default" allowfullscreen="true" src="https://flappybird.gg/game"></iframe>',
+  },
+  {
+    id: 'bloons-td-5',
+    title: 'Bloons TD 5',
+    category: 'Classic',
+    controls: 'Mouse + Hotkeys',
+    description: 'Iconic tower defense strategy game where you place and upgrade Dart Monkeys, Super Monkeys, and turrets to pop waves of Bloons.',
+    coverImage: '/assets/aistudio/image_52bad5df.png',
+    aspectRatio: '4/3',
+    featured: false,
+    iframe: '<iframe id="ruffle_embed" scrolling="no" mozallowfullscreen="true" msallowfullscreen="true" webkitallowfullscreen="true" allowfullscreen="true" allowtransparency="true" allow="autoplay; clipboard-read; clipboard-write; fullscreen *; microphone; camera; midi" frameborder="0" style="width: 800px; height: 620px; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; overflow: hidden;" src="https://uploads.ungrounded.net/ruffle_wrapper/ruffleembed.html?v=1.2.4&amp;browsermode=default&amp;props=%7B%22ruffle%22%3A%22%2Fruffle_wrapper%2Flib%2Fruffle.js%3F1797074989%22%2C%22public_path%22%3A%22%2Fruffle_wrapper%2Flib%2F%22%2C%22swf%22%3A%22https%3A%2F%2Fuploads.ungrounded.net%2F610000%2F610995_btd5.swf%3F1726310975%22%2C%22vars%22%3A%7B%22NewgroundsAPI_PublisherID%22%3A1%2C%22NewgroundsAPI_SandboxID%22%3A%226b2220f5a86a4%22%2C%22NewgroundsAPI_SessionID%22%3A%22%22%2C%22NewgroundsAPI_UserName%22%3A%22%26lt%3Bdeleted%26gt%3B%22%2C%22NewgroundsAPI_UserID%22%3A0%2C%22ng_username%22%3A%22%26lt%3Bdeleted%26gt%3B%22%7D%2C%22width%22%3A800%2C%22height%22%3A620%2C%22icon%22%3A%22https%3A%2F%2Fpicon.ngfiles.com%2F610000%2Fflash_610995_card.webp%3Ff1726310979%22%2C%22warnOnUnsupportedContent%22%3Afalse%2C%22external%22%3A%22%2Fruffle_wrapper%2Fexternal%2Fruffle-external-input.js%3F1797355994%22%7D"></iframe>',
+  },
+  {
+    id: 'chicken-gun',
+    title: 'Chicken Gun',
+    category: 'Action',
+    controls: 'WASD + Mouse',
+    description: '3D first-person arena shooter starring an armed chicken battling across sandbox maps with custom weapons and vehicles.',
+    coverImage: '/assets/aistudio/image_15aced2e.png',
+    aspectRatio: '16/10',
+    featured: false,
+    iframe: '<iframe src="https://play-prod.struckd.com/api/v1/games/game/4628fa94-71d8-427b-8d48-2b7e470421e2/build/latest/frame" class="_9mmMoW_iframe" allow="autoplay; xr-spatial-tracking; cross-origin-isolated" allowfullscreen="" title="Chicken Gun"></iframe>',
+  },
+  {
+    id: 'getaway-shootout',
+    title: 'Getaway Shootout',
+    category: 'Action',
+    controls: 'W / E / R · I / O / P',
+    description: 'Chaotic 2-player physics racer and rooftop shootout where you jump, grab weapons, and battle rivals to reach the getaway vehicle first.',
+    coverImage: '/assets/aistudio/image_8e4ec4e8.png',
+    aspectRatio: '16/10',
+    featured: false,
+    iframe: '<iframe id="innerFrame" name="innerFrame" sandbox="allow-scripts allow-popups allow-forms allow-same-origin allow-popups-to-escape-sandbox allow-downloads allow-storage-access-by-user-activation" frameborder="0" allowfullscreen="" src="https://rb.gy/thrdxd" style="overflow: auto;"></iframe>',
+  },
+  {
+    id: 'biters-io',
+    title: 'Biters.io',
+    category: 'Arcade',
+    controls: 'Mouse + Click / Space',
+    description: 'Fast-paced multiplayer .io arena where you gobble cookies, water, and smaller biters to evolve into the biggest creature on the grid.',
+    coverImage: '/assets/aistudio/image_1f709dc4.png',
+    aspectRatio: '16/10',
+    featured: false,
+    iframe: '<iframe id="innerFrame" name="innerFrame" sandbox="allow-scripts allow-popups allow-forms allow-same-origin allow-popups-to-escape-sandbox allow-downloads allow-storage-access-by-user-activation" frameborder="0" allowfullscreen="" src="https://rb.gy/9knh0j" style="overflow: auto;"></iframe>',
+  },
+  {
+    id: 'drag-racing-rivals',
+    title: 'Drag Racing Rivals',
+    category: 'Arcade',
+    controls: 'Space / Up / Mouse',
+    description: 'High-octane street drag racing showdown where you time every gear shift, fire nitro boost, and outrun rivals on neon-lit tracks.',
+    coverImage: '/assets/aistudio/image_168c87e0.png',
+    aspectRatio: '16/10',
+    featured: false,
+    iframe: '<iframe id="innerFrame" name="innerFrame" sandbox="allow-scripts allow-popups allow-forms allow-same-origin allow-popups-to-escape-sandbox allow-downloads allow-storage-access-by-user-activation" frameborder="0" allowfullscreen="" src="https://rb.gy/4pmze1" style="overflow: auto;"></iframe>',
   },
 ];
 
@@ -61,11 +148,29 @@ const state = {
     panicEnabled: true,
     aspectRatio: '16/10',
   },
+  siteState: {
+    maintenanceMode: { enabled: false, message: '' },
+    globalSettings: {
+      registrationOpen: true,
+      guestPlayAllowed: true,
+      chatEnabled: true,
+      reportsEnabled: true,
+      allowBanAppeals: true,
+    },
+    announcements: [],
+    disabledGameIds: [],
+    userStatus: null,
+    isStaffBypass: false,
+  },
 };
 
 const els = {
   brandHome: document.getElementById('brandHome'),
   navLinks: Array.from(document.querySelectorAll('.nav-link[data-view]')),
+  openChessArenaBtn: document.getElementById('openChessArenaBtn'),
+  heroOpenChessBtn: document.getElementById('heroOpenChessBtn'),
+  footerChessBtn: document.getElementById('footerChessBtn'),
+  chessArenaSection: document.getElementById('chessArenaSection'),
   openAddModalBtn: document.getElementById('openAddModalBtn'),
   footerAddGameBtn: document.getElementById('footerAddGameBtn'),
   headerAuthBtn: document.getElementById('headerAuthBtn'),
@@ -90,6 +195,21 @@ const els = {
   viewFavoritesBtn: document.getElementById('viewFavoritesBtn'),
   logoutBtn: document.getElementById('logoutBtn'),
   viewJsonBtn: document.getElementById('viewJsonBtn'),
+  heroPlayFeaturedBtn: document.getElementById('heroPlayFeaturedBtn'),
+  heroExploreBtn: document.getElementById('heroExploreBtn'),
+  heroLibraryMeta: document.getElementById('heroLibraryMeta'),
+  featuredSection: document.getElementById('featuredSection'),
+  featuredSectionMeta: document.getElementById('featuredSectionMeta'),
+  featuredSpotlightSlot: document.getElementById('featuredSpotlightSlot'),
+  featuredCollectionsCol: document.getElementById('featuredCollectionsCol'),
+  curatedLanesSection: document.getElementById('curatedLanesSection'),
+  popularGamesMeta: document.getElementById('popularGamesMeta'),
+  popularGamesSlot: document.getElementById('popularGamesSlot'),
+  recentAddedMeta: document.getElementById('recentAddedMeta'),
+  recentAddedGamesSlot: document.getElementById('recentAddedGamesSlot'),
+  categoriesHubSection: document.getElementById('categoriesHubSection'),
+  categoriesHubMeta: document.getElementById('categoriesHubMeta'),
+  categoriesHubGrid: document.getElementById('categoriesHubGrid'),
   playerStage: document.getElementById('playerStage'),
   backToLibraryBtn: document.getElementById('backToLibraryBtn'),
   playerTitle: document.getElementById('playerTitle'),
@@ -97,6 +217,8 @@ const els = {
   playerDescription: document.getElementById('playerDescription'),
   playerSourceNote: document.getElementById('playerSourceNote'),
   iframeContainer: document.getElementById('iframeContainer'),
+  playerLoadingOverlay: document.getElementById('playerLoadingOverlay'),
+  playerLoadingLabel: document.getElementById('playerLoadingLabel'),
   openDirectLink: document.getElementById('openDirectLink'),
   favoriteActiveBtn: document.getElementById('favoriteActiveBtn'),
   reloadFrameBtn: document.getElementById('reloadFrameBtn'),
@@ -164,23 +286,36 @@ const els = {
   openUtilitiesBtn: document.getElementById('openUtilitiesBtn'),
   footerUtilitiesBtn: document.getElementById('footerUtilitiesBtn'),
   utilitiesModal: document.getElementById('utilitiesModal'),
+  utilitiesModalCard: document.getElementById('utilitiesModalCard'),
   closeUtilitiesModalBtn: document.getElementById('closeUtilitiesModalBtn'),
-  doneUtilitiesBtn: document.getElementById('doneUtilitiesBtn'),
-  cloakPresetBtns: Array.from(document.querySelectorAll('#cloakPresets [data-cloak]')),
-  resetCloakBtn: document.getElementById('resetCloakBtn'),
-  customCloakTitleInput: document.getElementById('customCloakTitleInput'),
-  applyCustomCloakBtn: document.getElementById('applyCustomCloakBtn'),
-  togglePanicKeyBtn: document.getElementById('togglePanicKeyBtn'),
-  launchPanicFromModalBtn: document.getElementById('launchPanicFromModalBtn'),
-  exportBackupBtn: document.getElementById('exportBackupBtn'),
-  importBackupInput: document.getElementById('importBackupInput'),
+  utilitiesGateView: document.getElementById('utilitiesGateView'),
+  utilitiesGateForm: document.getElementById('utilitiesGateForm'),
+  utilitiesCodeFieldWrap: document.getElementById('utilitiesCodeFieldWrap'),
+  utilitiesCodeInput: document.getElementById('utilitiesCodeInput'),
+  toggleUtilitiesCodeBtn: document.getElementById('toggleUtilitiesCodeBtn'),
+  utilitiesGateError: document.getElementById('utilitiesGateError'),
+  utilitiesUnlockBtn: document.getElementById('utilitiesUnlockBtn'),
+  utilitiesUnlockBurst: document.getElementById('utilitiesUnlockBurst'),
+  utilitiesUnlockedSlot: document.getElementById('utilitiesUnlockedSlot'),
+  panicScreenSlot: document.getElementById('panicScreenSlot'),
   footerDownloadCodeBtn: document.getElementById('footerDownloadCodeBtn'),
-  downloadLabeledCodeBtn: document.getElementById('downloadLabeledCodeBtn'),
-  downloadSingleHtmlBtn: document.getElementById('downloadSingleHtmlBtn'),
-  utilityStatusError: document.getElementById('utilityStatusError'),
-  utilityStatusSuccess: document.getElementById('utilityStatusSuccess'),
-  panicScreen: document.getElementById('panicScreen'),
-  exitPanicBtn: document.getElementById('exitPanicBtn'),
+  // Populated strictly after server-side Utilities access verification
+  doneUtilitiesBtn: null,
+  lockUtilitiesBtn: null,
+  cloakPresetBtns: [],
+  resetCloakBtn: null,
+  customCloakTitleInput: null,
+  applyCustomCloakBtn: null,
+  togglePanicKeyBtn: null,
+  launchPanicFromModalBtn: null,
+  exportBackupBtn: null,
+  importBackupInput: null,
+  downloadLabeledCodeBtn: null,
+  downloadSingleHtmlBtn: null,
+  utilityStatusError: null,
+  utilityStatusSuccess: null,
+  panicScreen: null,
+  exitPanicBtn: null,
   headerAvatarImg: document.getElementById('headerAvatarImg'),
   headerAuthLabel: document.getElementById('headerAuthLabel'),
   heroAvatarImg: document.getElementById('heroAvatarImg'),
@@ -217,6 +352,36 @@ const els = {
   heroOpenMessagesBtn: document.getElementById('heroOpenMessagesBtn'),
   toolbarMessagesBtn: document.getElementById('toolbarMessagesBtn'),
   footerMessagesBtn: document.getElementById('footerMessagesBtn'),
+  openAdminBtn: document.getElementById('openAdminBtn'),
+  footerAdminBtn: document.getElementById('footerAdminBtn'),
+  openReportModalBtn: document.getElementById('openReportModalBtn'),
+  footerReportBtn: document.getElementById('footerReportBtn'),
+  reportActiveGameBtn: document.getElementById('reportActiveGameBtn'),
+  siteAnnouncementBar: document.getElementById('siteAnnouncementBar'),
+  maintenanceOverlay: document.getElementById('maintenanceOverlay'),
+  maintenanceMessageText: document.getElementById('maintenanceMessageText'),
+  maintenanceRefreshBtn: document.getElementById('maintenanceRefreshBtn'),
+  maintenanceAdminBtn: document.getElementById('maintenanceAdminBtn'),
+  accountRestrictionOverlay: document.getElementById('accountRestrictionOverlay'),
+  restrictionHeading: document.getElementById('restrictionHeading'),
+  restrictionMetaBox: document.getElementById('restrictionMetaBox'),
+  restrictionAppealSection: document.getElementById('restrictionAppealSection'),
+  banAppealForm: document.getElementById('banAppealForm'),
+  banAppealMessageInput: document.getElementById('banAppealMessageInput'),
+  banAppealError: document.getElementById('banAppealError'),
+  banAppealSuccess: document.getElementById('banAppealSuccess'),
+  restrictionAppealStatusBox: document.getElementById('restrictionAppealStatusBox'),
+  restrictionLogoutBtn: document.getElementById('restrictionLogoutBtn'),
+  reportModal: document.getElementById('reportModal'),
+  closeReportModalBtn: document.getElementById('closeReportModalBtn'),
+  cancelReportBtn: document.getElementById('cancelReportBtn'),
+  reportForm: document.getElementById('reportForm'),
+  reportTargetTypeInput: document.getElementById('reportTargetTypeInput'),
+  reportTargetRefInput: document.getElementById('reportTargetRefInput'),
+  reportReasonInput: document.getElementById('reportReasonInput'),
+  reportDetailsInput: document.getElementById('reportDetailsInput'),
+  reportFormError: document.getElementById('reportFormError'),
+  reportFormSuccess: document.getElementById('reportFormSuccess'),
 };
 
 function readJson(key, fallback) {
@@ -375,10 +540,19 @@ function syncAccountUI() {
     els.heroSignedInView.classList.add('hidden');
     els.heroSignedOutView.classList.remove('hidden');
   }
+
+  if (els.heroLibraryMeta) {
+    const totalGames = getAllGames().length;
+    const playedCount = state.recent.length;
+    const favCount = state.favorites.size;
+    els.heroLibraryMeta.textContent = `${totalGames} ${totalGames === 1 ? 'game' : 'games'} ready · ${playedCount} played · ${favCount} ${favCount === 1 ? 'favorite' : 'favorites'}`;
+  }
 }
 
 function getAllGames() {
-  return [...state.catalog, ...state.customGames];
+  const disabledSet = new Set(state.siteState?.disabledGameIds || []);
+  const allowAll = Boolean(admin?.isAuthenticated?.());
+  return [...state.catalog, ...state.customGames].filter((g) => allowAll || !disabledSet.has(g.id));
 }
 
 function sanitizeGameUrl(rawUrl) {
@@ -475,11 +649,339 @@ function updateCatalogHeading() {
   }
 }
 
+function renderFeaturedSection() {
+  if (!els.featuredSpotlightSlot || !els.featuredCollectionsCol) return;
+
+  const allGames = getAllGames();
+  const spotlightGame = allGames.find((g) => g.featured) || allGames[0] || null;
+
+  if (els.featuredSectionMeta) {
+    els.featuredSectionMeta.textContent = `${allGames.length} playable ${allGames.length === 1 ? 'title' : 'titles'} · ${state.customGames.length} custom added`;
+  }
+
+  els.featuredSpotlightSlot.innerHTML = '';
+  if (spotlightGame) {
+    const isFav = state.favorites.has(spotlightGame.id);
+    const spot = document.createElement('article');
+    spot.className = 'featured-spotlight-card';
+
+    const media = document.createElement('div');
+    media.className = 'featured-spotlight-media';
+    media.tabIndex = 0;
+    media.setAttribute('role', 'button');
+    media.setAttribute('aria-label', `Launch ${spotlightGame.title}`);
+
+    if (spotlightGame.coverImage) {
+      const img = document.createElement('img');
+      img.src = spotlightGame.coverImage;
+      img.alt = `${spotlightGame.title} featured artwork`;
+      img.setAttribute('referrerpolicy', 'no-referrer');
+      img.addEventListener('error', () => {
+        media.innerHTML = `<div class="game-thumb-fallback">${escapeHtml(spotlightGame.title)}</div>`;
+      });
+      media.appendChild(img);
+    } else {
+      media.innerHTML = `<div class="game-thumb-fallback">${escapeHtml(spotlightGame.title)}</div>`;
+    }
+
+    const mediaOverlay = document.createElement('div');
+    mediaOverlay.className = 'featured-media-sheen';
+    mediaOverlay.innerHTML = `<span class="featured-play-cue">Launch Game</span>`;
+    media.appendChild(mediaOverlay);
+
+    media.addEventListener('click', () => launchGame(spotlightGame.id));
+    media.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        launchGame(spotlightGame.id);
+      }
+    });
+
+    const content = document.createElement('div');
+    content.className = 'featured-spotlight-content';
+
+    const meta = document.createElement('p');
+    meta.className = 'featured-spotlight-meta';
+    meta.textContent = `Featured Pick · ${spotlightGame.category} · ${spotlightGame.controls}`;
+
+    const title = document.createElement('h3');
+    title.className = 'featured-spotlight-title';
+    title.textContent = spotlightGame.title;
+
+    const desc = document.createElement('p');
+    desc.className = 'featured-spotlight-desc';
+    desc.textContent = spotlightGame.description;
+
+    const actions = document.createElement('div');
+    actions.className = 'featured-spotlight-actions';
+
+    const playBtn = document.createElement('button');
+    playBtn.type = 'button';
+    playBtn.className = 'btn-primary btn-cta-crimson';
+    playBtn.textContent = 'Play Now';
+    playBtn.addEventListener('click', () => launchGame(spotlightGame.id));
+
+    const favBtn = document.createElement('button');
+    favBtn.type = 'button';
+    favBtn.className = `btn-secondary${isFav ? ' is-favorited' : ''}`;
+    favBtn.textContent = isFav ? '★ Favorited' : '☆ Favorite';
+    favBtn.addEventListener('click', () => toggleFavorite(spotlightGame.id));
+
+    actions.appendChild(playBtn);
+    actions.appendChild(favBtn);
+
+    content.appendChild(meta);
+    content.appendChild(title);
+    content.appendChild(desc);
+    content.appendChild(actions);
+
+    spot.appendChild(media);
+    spot.appendChild(content);
+    els.featuredSpotlightSlot.appendChild(spot);
+  } else {
+    const emptySpot = document.createElement('div');
+    emptySpot.className = 'featured-spotlight-empty';
+    emptySpot.innerHTML = `
+      <p class="featured-spotlight-meta">Empty Arena</p>
+      <h3 class="featured-spotlight-title">Add Your First Playable Game</h3>
+      <p class="featured-spotlight-desc">Paste any iframe tag or direct game link to build your personal esports game library.</p>
+    `;
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'btn-primary btn-cta-crimson';
+    addBtn.textContent = 'Add Game';
+    addBtn.addEventListener('click', openAddModal);
+    emptySpot.appendChild(addBtn);
+    els.featuredSpotlightSlot.appendChild(emptySpot);
+  }
+
+  els.featuredCollectionsCol.innerHTML = '';
+
+  const categoryCounts = new Map();
+  for (const g of allGames) {
+    categoryCounts.set(g.category, (categoryCounts.get(g.category) || 0) + 1);
+  }
+  const topCategoryEntry = Array.from(categoryCounts.entries()).sort((a, b) => b[1] - a[1])[0];
+
+  const collections = [
+    {
+      kicker: 'Full Library',
+      title: 'All Unblocked Games',
+      stat: `${allGames.length} ${allGames.length === 1 ? 'title' : 'titles'}`,
+      action: () => setActiveView('all', { resetSearch: true, scroll: true }),
+    },
+    {
+      kicker: 'Jump Back In',
+      title: 'Recently Played',
+      stat: `${state.recent.length} in history`,
+      action: () => setActiveView('recent', { scroll: true }),
+    },
+    {
+      kicker: 'Starred Shelf',
+      title: 'Your Favorites',
+      stat: `${state.favorites.size} saved`,
+      action: () => setActiveView('favorites', { scroll: true }),
+    },
+    topCategoryEntry
+      ? {
+          kicker: 'Top Genre',
+          title: `${topCategoryEntry[0]} Arena`,
+          stat: `${topCategoryEntry[1]} ${topCategoryEntry[1] === 1 ? 'game' : 'games'}`,
+          action: () => {
+            setActiveView('all', { scroll: true });
+            setActiveCategory(topCategoryEntry[0]);
+          },
+        }
+      : {
+          kicker: 'Expand Catalog',
+          title: 'Add Custom Iframe',
+          stat: 'Instant play',
+          action: openAddModal,
+        },
+  ];
+
+  for (const col of collections) {
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'collection-tile';
+    tile.innerHTML = `
+      <span class="collection-tile-kicker">${escapeHtml(col.kicker)}</span>
+      <strong class="collection-tile-title">${escapeHtml(col.title)}</strong>
+      <span class="collection-tile-stat">${escapeHtml(col.stat)}</span>
+    `;
+    tile.addEventListener('click', col.action);
+    els.featuredCollectionsCol.appendChild(tile);
+  }
+}
+
+function buildCompactLaneRow(game, badgeLabel) {
+  const row = document.createElement('article');
+  row.className = 'lane-game-row';
+  row.tabIndex = 0;
+  row.setAttribute('role', 'button');
+  row.setAttribute('aria-label', `Play ${game.title}`);
+
+  const thumb = document.createElement('div');
+  thumb.className = 'lane-game-thumb';
+  if (game.coverImage) {
+    const img = document.createElement('img');
+    img.src = game.coverImage;
+    img.alt = `${game.title} thumbnail`;
+    img.loading = 'lazy';
+    img.setAttribute('referrerpolicy', 'no-referrer');
+    img.addEventListener('error', () => {
+      thumb.innerHTML = `<div class="game-thumb-fallback">${escapeHtml(game.title.slice(0, 12))}</div>`;
+    });
+    thumb.appendChild(img);
+  } else {
+    thumb.innerHTML = `<div class="game-thumb-fallback">${escapeHtml(game.title.slice(0, 12))}</div>`;
+  }
+
+  const info = document.createElement('div');
+  info.className = 'lane-game-info';
+
+  const kicker = document.createElement('p');
+  kicker.className = 'lane-game-meta';
+  kicker.textContent = `${badgeLabel} · ${game.category} · ${game.controls}`;
+
+  const title = document.createElement('h3');
+  title.className = 'lane-game-title';
+  title.textContent = game.title;
+
+  info.appendChild(kicker);
+  info.appendChild(title);
+
+  const playBtn = document.createElement('button');
+  playBtn.type = 'button';
+  playBtn.className = 'btn-primary game-play-btn';
+  playBtn.textContent = 'Play Now';
+  playBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    launchGame(game.id);
+  });
+
+  row.appendChild(thumb);
+  row.appendChild(info);
+  row.appendChild(playBtn);
+
+  row.addEventListener('click', () => launchGame(game.id));
+  row.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      launchGame(game.id);
+    }
+  });
+
+  return row;
+}
+
+function renderCuratedLanes() {
+  if (!els.popularGamesSlot || !els.recentAddedGamesSlot) return;
+
+  const allGames = getAllGames();
+  const recentOrder = new Map(state.recent.map((id, idx) => [id, idx]));
+
+  const popularList = [...allGames]
+    .sort((a, b) => {
+      const aScore = (recentOrder.has(a.id) ? 100 - recentOrder.get(a.id) : 0) + (state.favorites.has(a.id) ? 20 : 0) + (a.featured ? 10 : 0);
+      const bScore = (recentOrder.has(b.id) ? 100 - recentOrder.get(b.id) : 0) + (state.favorites.has(b.id) ? 20 : 0) + (b.featured ? 10 : 0);
+      return bScore - aScore;
+    })
+    .slice(0, 3);
+
+  const customReversed = [...state.customGames].reverse();
+  const catalogReversed = [...state.catalog].reverse();
+  const recentlyAddedList = [...customReversed, ...catalogReversed].slice(0, 3);
+
+  if (els.popularGamesMeta) {
+    els.popularGamesMeta.textContent = state.recent.length > 0 ? `${state.recent.length} played` : 'Top rotation';
+  }
+  if (els.recentAddedMeta) {
+    els.recentAddedMeta.textContent = state.customGames.length > 0 ? `${state.customGames.length} custom drops` : `${state.catalog.length} catalog`;
+  }
+
+  els.popularGamesSlot.innerHTML = '';
+  if (popularList.length) {
+    popularList.forEach((game, idx) => {
+      const label = recentOrder.has(game.id) ? `#${idx + 1} Played` : game.featured ? 'Featured' : 'Top Pick';
+      els.popularGamesSlot.appendChild(buildCompactLaneRow(game, label));
+    });
+  } else {
+    const emptyNote = document.createElement('p');
+    emptyNote.className = 'lane-empty-note';
+    emptyNote.textContent = 'Play or add games to populate your top rotation.';
+    els.popularGamesSlot.appendChild(emptyNote);
+  }
+
+  els.recentAddedGamesSlot.innerHTML = '';
+  if (recentlyAddedList.length) {
+    const customIds = new Set(state.customGames.map((g) => g.id));
+    recentlyAddedList.forEach((game) => {
+      const label = customIds.has(game.id) ? 'Custom Drop' : 'Catalog';
+      els.recentAddedGamesSlot.appendChild(buildCompactLaneRow(game, label));
+    });
+  }
+
+  if (state.customGames.length === 0) {
+    const addPromptBtn = document.createElement('button');
+    addPromptBtn.type = 'button';
+    addPromptBtn.className = 'lane-action-row';
+    addPromptBtn.innerHTML = `
+      <span>
+        <strong>Add Custom Iframe Game</strong>
+        <small>Drop any embeddable title straight into Recently Added</small>
+      </span>
+      <span class="lane-action-cta">+ Add Game</span>
+    `;
+    addPromptBtn.addEventListener('click', openAddModal);
+    els.recentAddedGamesSlot.appendChild(addPromptBtn);
+  }
+}
+
+function renderCategoriesHub() {
+  if (!els.categoriesHubGrid) return;
+
+  const allGames = getAllGames();
+  const divisions = [
+    { key: 'All', title: 'All Divisions', desc: 'Complete playable library across every genre.' },
+    { key: 'Action', title: 'Action & Arena', desc: 'Fast reflex shooters, duels, and combat.' },
+    { key: 'Arcade', title: 'Arcade Runs', desc: 'High-speed score chasers and quick restarts.' },
+    { key: 'Puzzle', title: 'Puzzle & Logic', desc: 'Brain teasers, strategy boards, and spatial challenges.' },
+    { key: 'Classic', title: 'Classic Retro', desc: 'Timeless browser favorites ready in seconds.' },
+  ];
+
+  els.categoriesHubGrid.innerHTML = '';
+  if (els.categoriesHubMeta) {
+    els.categoriesHubMeta.textContent = `${allGames.length} total ${allGames.length === 1 ? 'title' : 'titles'}`;
+  }
+
+  for (const div of divisions) {
+    const count = div.key === 'All' ? allGames.length : allGames.filter((g) => g.category === div.key).length;
+    const isSelected = state.activeView === 'all' && state.activeCategory === div.key;
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `category-hub-card${isSelected ? ' is-selected' : ''}`;
+    card.innerHTML = `
+      <span class="category-hub-count">${count} ${count === 1 ? 'game' : 'games'}</span>
+      <strong class="category-hub-title">${escapeHtml(div.title)}</strong>
+      <span class="category-hub-desc">${escapeHtml(div.desc)}</span>
+    `;
+    card.addEventListener('click', () => {
+      setActiveView('all', { scroll: true });
+      setActiveCategory(div.key);
+    });
+    els.categoriesHubGrid.appendChild(card);
+  }
+}
+
 function renderGamesGrid() {
   const allGames = getAllGames();
   const games = getFilteredGames();
   updateCatalogHeading();
   syncAccountUI();
+  renderFeaturedSection();
+  renderCuratedLanes();
+  renderCategoriesHub();
   els.catalogCount.textContent = `${games.length} ${games.length === 1 ? 'game' : 'games'}`;
   els.gamesGrid.innerHTML = '';
 
@@ -513,9 +1015,11 @@ function renderGamesGrid() {
   }
   els.emptyState.classList.add('hidden');
 
-  for (const game of games) {
+  games.forEach((game, idx) => {
     const card = document.createElement('article');
     card.className = 'game-card';
+    card.dataset.reveal = 'card';
+    card.style.setProperty('--reveal-delay', `${Math.min(idx, 11) * 55}ms`);
     card.tabIndex = 0;
     card.setAttribute('role', 'button');
     card.setAttribute('aria-label', `Play ${game.title}`);
@@ -530,12 +1034,27 @@ function renderGamesGrid() {
       img.loading = 'lazy';
       img.setAttribute('referrerpolicy', 'no-referrer');
       img.addEventListener('error', () => {
-        thumb.innerHTML = `<div class="game-thumb-fallback">${escapeHtml(game.title)}</div>`;
+        const existingFallback = thumb.querySelector('.game-thumb-fallback');
+        if (!existingFallback) {
+          img.remove();
+          const fb = document.createElement('div');
+          fb.className = 'game-thumb-fallback';
+          fb.textContent = game.title;
+          thumb.prepend(fb);
+        }
       });
       thumb.appendChild(img);
     } else {
-      thumb.innerHTML = `<div class="game-thumb-fallback">${escapeHtml(game.title)}</div>`;
+      const fb = document.createElement('div');
+      fb.className = 'game-thumb-fallback';
+      fb.textContent = game.title;
+      thumb.appendChild(fb);
     }
+
+    const thumbOverlay = document.createElement('div');
+    thumbOverlay.className = 'game-thumb-overlay';
+    thumbOverlay.innerHTML = `<span class="game-thumb-hover-label">${escapeHtml(game.category)} · ${escapeHtml(game.controls)}</span>`;
+    thumb.appendChild(thumbOverlay);
 
     const body = document.createElement('div');
     body.className = 'game-card-body';
@@ -569,9 +1088,29 @@ function renderGamesGrid() {
     desc.className = 'game-card-desc';
     desc.textContent = game.description;
 
+    const cardActions = document.createElement('div');
+    cardActions.className = 'game-card-actions';
+
+    const sourceHint = document.createElement('span');
+    sourceHint.className = 'game-card-source';
+    sourceHint.textContent = game.featured ? 'Featured' : game.coverImage ? 'Catalog' : 'Custom';
+
+    const playBtn = document.createElement('button');
+    playBtn.type = 'button';
+    playBtn.className = 'btn-primary game-play-btn';
+    playBtn.textContent = 'Play Now';
+    playBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      launchGame(game.id);
+    });
+
+    cardActions.appendChild(sourceHint);
+    cardActions.appendChild(playBtn);
+
     body.appendChild(top);
     body.appendChild(meta);
     body.appendChild(desc);
+    body.appendChild(cardActions);
 
     card.appendChild(thumb);
     card.appendChild(body);
@@ -585,7 +1124,9 @@ function renderGamesGrid() {
     });
 
     els.gamesGrid.appendChild(card);
-  }
+  });
+
+  observeReveals(els.gamesGrid);
 }
 
 function toggleFavorite(gameId) {
@@ -665,6 +1206,15 @@ function toggleDimLights(forceState) {
 }
 
 function applyTabCloak() {
+  if (!isUtilitiesUnlocked()) {
+    document.title = DEFAULT_TITLE;
+    if (els.siteFavicon) {
+      els.siteFavicon.type = CLOAK_PRESETS.default.type;
+      els.siteFavicon.href = CLOAK_PRESETS.default.icon;
+    }
+    return;
+  }
+
   const preset = CLOAK_PRESETS[state.utilities.cloakId] || CLOAK_PRESETS.default;
   const customTitle = (state.utilities.customTitle || '').trim();
   const activeTitle = state.isPanicOpen
@@ -680,15 +1230,26 @@ function applyTabCloak() {
   els.cloakPresetBtns.forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.cloak === (CLOAK_PRESETS[state.utilities.cloakId] ? state.utilities.cloakId : 'default'));
   });
-  els.customCloakTitleInput.value = customTitle;
-  els.togglePanicKeyBtn.textContent = state.utilities.panicEnabled ? 'Hotkey: On' : 'Hotkey: Off';
-  els.togglePanicKeyBtn.setAttribute('aria-pressed', state.utilities.panicEnabled ? 'true' : 'false');
+  if (els.customCloakTitleInput) {
+    els.customCloakTitleInput.value = customTitle;
+  }
+  if (els.togglePanicKeyBtn) {
+    els.togglePanicKeyBtn.textContent = state.utilities.panicEnabled ? 'Hotkey: On' : 'Hotkey: Off';
+    els.togglePanicKeyBtn.setAttribute('aria-pressed', state.utilities.panicEnabled ? 'true' : 'false');
+  }
 }
 
 function togglePanicScreen(forceState) {
   const next = typeof forceState === 'boolean' ? forceState : !state.isPanicOpen;
+  if (next && (!isUtilitiesUnlocked() || !els.panicScreen)) {
+    state.isPanicOpen = false;
+    openUtilitiesModal();
+    return;
+  }
   state.isPanicOpen = next;
-  els.panicScreen.classList.toggle('hidden', !next);
+  if (els.panicScreen) {
+    els.panicScreen.classList.toggle('hidden', !next);
+  }
   if (next) {
     closeUtilitiesModal();
     if (document.fullscreenElement) {
@@ -698,12 +1259,64 @@ function togglePanicScreen(forceState) {
   applyTabCloak();
 }
 
-function launchGame(gameId) {
+let playerLoadTimeout = null;
+
+function hidePlayerLoading() {
+  if (playerLoadTimeout !== null) {
+    window.clearTimeout(playerLoadTimeout);
+    playerLoadTimeout = null;
+  }
+  els.playerLoadingOverlay?.classList.add('hidden');
+}
+
+function showPlayerLoading(title) {
+  if (playerLoadTimeout !== null) {
+    window.clearTimeout(playerLoadTimeout);
+    playerLoadTimeout = null;
+  }
+  if (els.playerLoadingLabel) {
+    els.playerLoadingLabel.textContent = title ? `Loading ${title}...` : 'Loading game...';
+  }
+  els.playerLoadingOverlay?.classList.remove('hidden');
+  playerLoadTimeout = window.setTimeout(() => {
+    hidePlayerLoading();
+  }, 2200);
+}
+
+async function launchGame(gameId) {
   const game = getAllGames().find((g) => g.id === gameId);
   if (!game) return;
 
+  if (state.siteState.maintenanceMode?.enabled && !state.siteState.isStaffBypass) {
+    renderSiteRestrictions();
+    return;
+  }
+
+  if (!state.currentUser && state.siteState.globalSettings?.guestPlayAllowed === false && !state.siteState.isStaffBypass) {
+    openAuthModal('login', 'Guest play is paused by server settings. Sign in to launch games.');
+    return;
+  }
+
+  if (state.siteState.userStatus && ['BANNED', 'SUSPENDED'].includes(state.siteState.userStatus.status)) {
+    renderSiteRestrictions();
+    return;
+  }
+
   const iframeEl = buildIframeElementFromJson(game.iframe, game.title);
   if (!iframeEl) return;
+
+  fetch('/api/site/game-launch', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(admin?.getAuthHeaders?.() || {}),
+    },
+    body: JSON.stringify({
+      gameId: game.id,
+      title: game.title,
+      username: state.currentUser || '',
+    }),
+  }).catch(() => {});
 
   state.activeGameId = game.id;
   recordRecent(game.id);
@@ -715,6 +1328,9 @@ function launchGame(gameId) {
   els.playerSourceNote.textContent = `If "refused to connect" appears, the host blocks iframe embedding · ${src}`;
   els.openDirectLink.href = src;
 
+  showPlayerLoading(game.title);
+  iframeEl.addEventListener('load', () => hidePlayerLoading(), { once: true });
+
   els.iframeContainer.innerHTML = '';
   els.iframeContainer.appendChild(iframeEl);
 
@@ -722,12 +1338,17 @@ function launchGame(gameId) {
   startSessionTimer();
   syncFavoriteActiveButton();
   els.accountHero.classList.add('hidden');
+  els.featuredSection?.classList.add('hidden');
+  els.curatedLanesSection?.classList.add('hidden');
+  els.categoriesHubSection?.classList.add('hidden');
   els.playerStage.classList.remove('hidden');
+  observeReveals(els.playerStage);
   els.playerStage.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function closePlayer() {
   state.activeGameId = null;
+  hidePlayerLoading();
   stopSessionTimer();
   toggleDimLights(false);
   els.playerStage.classList.remove('is-expanded');
@@ -735,9 +1356,39 @@ function closePlayer() {
   els.playerStage.classList.add('hidden');
   els.iframeContainer.innerHTML = '';
   els.accountHero.classList.remove('hidden');
+  els.featuredSection?.classList.remove('hidden');
+  els.curatedLanesSection?.classList.remove('hidden');
+  els.categoriesHubSection?.classList.remove('hidden');
+}
+
+function openChessArenaView(opts = {}) {
+  if (state.activeGameId) {
+    closePlayer();
+  }
+  els.navLinks.forEach((btn) => btn.classList.remove('is-active'));
+  els.openChessArenaBtn?.classList.add('is-active');
+  els.accountHero?.classList.add('hidden');
+  els.featuredSection?.classList.add('hidden');
+  els.curatedLanesSection?.classList.add('hidden');
+  els.categoriesHubSection?.classList.add('hidden');
+  els.catalogSection?.classList.add('hidden');
+  chessArena?.open(opts);
+  els.chessArenaSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function closeChessArenaView() {
+  if (!chessArena?.isOpen?.()) return;
+  chessArena.close();
+  els.openChessArenaBtn?.classList.remove('is-active');
+  els.accountHero?.classList.remove('hidden');
+  els.featuredSection?.classList.remove('hidden');
+  els.curatedLanesSection?.classList.remove('hidden');
+  els.categoriesHubSection?.classList.remove('hidden');
+  els.catalogSection?.classList.remove('hidden');
 }
 
 function setActiveView(view, opts = {}) {
+  closeChessArenaView();
   state.activeView = view;
   state.activeCategory = 'All';
   if (view === 'all' && opts.resetSearch) {
@@ -853,10 +1504,20 @@ async function processAuthSubmission(usernameInput, passwordInput, confirmInput,
     saveAccounts(accounts);
     state.currentUser = rawUsername;
     localStorage.setItem(STORAGE_SESSION, rawUsername);
+    const syncOk = await syncCurrentAccountWithServer('signup', errorEl);
+    if (!syncOk) {
+      delete accounts[usernameKey];
+      saveAccounts(accounts);
+      state.currentUser = null;
+      localStorage.removeItem(STORAGE_SESSION);
+      return;
+    }
     loadUserData();
     onSuccess();
     syncFavoriteActiveButton();
     renderGamesGrid();
+    chessArena?.onAuthChanged?.();
+    await refreshSiteState(false);
     return;
   }
 
@@ -876,10 +1537,13 @@ async function processAuthSubmission(usernameInput, passwordInput, confirmInput,
 
   state.currentUser = existing.username;
   localStorage.setItem(STORAGE_SESSION, existing.username);
+  await syncCurrentAccountWithServer('sync');
   loadUserData();
   onSuccess();
   syncFavoriteActiveButton();
   renderGamesGrid();
+  chessArena?.onAuthChanged?.();
+  await refreshSiteState(false);
 }
 
 function openAuthModal(mode = 'login', customIntro = null) {
@@ -899,11 +1563,14 @@ function closeAuthModal() {
 
 function logoutAccount() {
   state.currentUser = null;
+  state.siteState.userStatus = null;
   localStorage.removeItem(STORAGE_SESSION);
   closeProfileModal();
   loadUserData();
   syncFavoriteActiveButton();
   renderGamesGrid();
+  renderSiteRestrictions();
+  chessArena?.onAuthChanged?.();
 }
 
 function getAvatarPresetOptions(username) {
@@ -1456,20 +2123,321 @@ function closeRequestModal() {
   els.requestSuccess.classList.add('hidden');
 }
 
-function openUtilitiesModal() {
-  els.utilityStatusError.classList.add('hidden');
-  els.utilityStatusSuccess.classList.add('hidden');
+function clearDynamicUtilitiesDom() {
+  if (els.utilitiesUnlockedSlot) {
+    els.utilitiesUnlockedSlot.innerHTML = '';
+    els.utilitiesUnlockedSlot.classList.add('hidden');
+  }
+  if (els.panicScreenSlot) {
+    els.panicScreenSlot.innerHTML = '';
+  }
+  els.doneUtilitiesBtn = null;
+  els.lockUtilitiesBtn = null;
+  els.cloakPresetBtns = [];
+  els.resetCloakBtn = null;
+  els.customCloakTitleInput = null;
+  els.applyCustomCloakBtn = null;
+  els.togglePanicKeyBtn = null;
+  els.launchPanicFromModalBtn = null;
+  els.exportBackupBtn = null;
+  els.importBackupInput = null;
+  els.downloadLabeledCodeBtn = null;
+  els.downloadSingleHtmlBtn = null;
+  els.utilityStatusError = null;
+  els.utilityStatusSuccess = null;
+  els.panicScreen = null;
+  els.exitPanicBtn = null;
+}
+
+function showUtilitiesGateView() {
+  els.utilitiesUnlockBurst?.classList.add('hidden');
+  els.utilitiesUnlockedSlot?.classList.add('hidden');
+  els.utilitiesGateView?.classList.remove('hidden');
+  els.utilitiesGateError?.classList.add('hidden');
+  els.utilitiesCodeFieldWrap?.classList.remove('is-invalid');
+  if (els.utilitiesCodeInput) {
+    els.utilitiesCodeInput.value = '';
+    els.utilitiesCodeInput.type = 'password';
+  }
+  if (els.toggleUtilitiesCodeBtn) {
+    els.toggleUtilitiesCodeBtn.textContent = 'Show';
+    els.toggleUtilitiesCodeBtn.setAttribute('aria-pressed', 'false');
+  }
+}
+
+function bindDynamicUtilitiesDom() {
+  const slot = els.utilitiesUnlockedSlot;
+  const panicSlot = els.panicScreenSlot;
+  if (!slot || !panicSlot) return;
+
+  els.doneUtilitiesBtn = slot.querySelector('#doneUtilitiesBtn');
+  els.lockUtilitiesBtn = slot.querySelector('#lockUtilitiesBtn');
+  els.cloakPresetBtns = Array.from(slot.querySelectorAll('#cloakPresets [data-cloak]'));
+  els.resetCloakBtn = slot.querySelector('#resetCloakBtn');
+  els.customCloakTitleInput = slot.querySelector('#customCloakTitleInput');
+  els.applyCustomCloakBtn = slot.querySelector('#applyCustomCloakBtn');
+  els.togglePanicKeyBtn = slot.querySelector('#togglePanicKeyBtn');
+  els.launchPanicFromModalBtn = slot.querySelector('#launchPanicFromModalBtn');
+  els.exportBackupBtn = slot.querySelector('#exportBackupBtn');
+  els.importBackupInput = slot.querySelector('#importBackupInput');
+  els.downloadLabeledCodeBtn = slot.querySelector('#downloadLabeledCodeBtn');
+  els.downloadSingleHtmlBtn = slot.querySelector('#downloadSingleHtmlBtn');
+  els.utilityStatusError = slot.querySelector('#utilityStatusError');
+  els.utilityStatusSuccess = slot.querySelector('#utilityStatusSuccess');
+
+  els.panicScreen = panicSlot.querySelector('#panicScreen');
+  els.exitPanicBtn = panicSlot.querySelector('#exitPanicBtn');
+
+  els.doneUtilitiesBtn?.addEventListener('click', closeUtilitiesModal);
+  els.lockUtilitiesBtn?.addEventListener('click', () => lockUtilities({ reopenGate: true }));
+
+  els.cloakPresetBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!isUtilitiesUnlocked()) {
+        openUtilitiesModal();
+        return;
+      }
+      const cloakId = btn.dataset.cloak;
+      if (!CLOAK_PRESETS[cloakId]) return;
+      state.utilities.cloakId = cloakId;
+      state.utilities.customTitle = '';
+      saveJson(STORAGE_UTILS, state.utilities);
+      applyTabCloak();
+    });
+  });
+
+  els.applyCustomCloakBtn?.addEventListener('click', () => {
+    if (!isUtilitiesUnlocked()) {
+      openUtilitiesModal();
+      return;
+    }
+    state.utilities.customTitle = els.customCloakTitleInput?.value.trim() || '';
+    saveJson(STORAGE_UTILS, state.utilities);
+    applyTabCloak();
+  });
+
+  els.resetCloakBtn?.addEventListener('click', () => {
+    if (!isUtilitiesUnlocked()) {
+      openUtilitiesModal();
+      return;
+    }
+    state.utilities.cloakId = 'default';
+    state.utilities.customTitle = '';
+    saveJson(STORAGE_UTILS, state.utilities);
+    applyTabCloak();
+  });
+
+  els.togglePanicKeyBtn?.addEventListener('click', () => {
+    if (!isUtilitiesUnlocked()) {
+      openUtilitiesModal();
+      return;
+    }
+    state.utilities.panicEnabled = !state.utilities.panicEnabled;
+    saveJson(STORAGE_UTILS, state.utilities);
+    applyTabCloak();
+  });
+
+  els.launchPanicFromModalBtn?.addEventListener('click', () => togglePanicScreen(true));
+  els.exitPanicBtn?.addEventListener('click', () => togglePanicScreen(false));
+  els.exportBackupBtn?.addEventListener('click', exportBackupJson);
+  els.importBackupInput?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (file) importBackupFile(file);
+  });
+  els.downloadLabeledCodeBtn?.addEventListener('click', downloadLabeledSiteCode);
+  els.downloadSingleHtmlBtn?.addEventListener('click', downloadSingleFileHtml);
+}
+
+async function lockUtilities({ reopenGate = false } = {}) {
+  const token = utilitiesSessionToken;
+  utilitiesSessionToken = null;
+  state.isPanicOpen = false;
+  clearDynamicUtilitiesDom();
   applyTabCloak();
+
+  if (token) {
+    fetch('/api/utilities/lock', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    }).catch(() => {});
+  }
+
+  if (reopenGate) {
+    showUtilitiesGateView();
+    els.utilitiesModal.classList.remove('hidden');
+    els.utilitiesCodeInput?.focus();
+  }
+}
+
+async function hydrateUtilitiesPanelFromServer() {
+  if (!isUtilitiesUnlocked()) return false;
+  const res = await fetch('/api/utilities/panel', {
+    headers: { Authorization: `Bearer ${utilitiesSessionToken}` },
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    await lockUtilities({ reopenGate: false });
+    return false;
+  }
+  const data = await res.json();
+  if (!data?.ok || typeof data.panelHtml !== 'string') {
+    await lockUtilities({ reopenGate: false });
+    return false;
+  }
+  if (els.utilitiesUnlockedSlot) {
+    els.utilitiesUnlockedSlot.innerHTML = data.panelHtml;
+  }
+  if (els.panicScreenSlot && typeof data.panicHtml === 'string') {
+    els.panicScreenSlot.innerHTML = data.panicHtml;
+  }
+  bindDynamicUtilitiesDom();
+  applyTabCloak();
+  return true;
+}
+
+function triggerGateErrorAnimation(message) {
+  if (els.utilitiesGateError) {
+    els.utilitiesGateError.textContent = message;
+    els.utilitiesGateError.classList.remove('hidden');
+  }
+  els.utilitiesCodeFieldWrap?.classList.add('is-invalid');
+  if (els.utilitiesModalCard) {
+    els.utilitiesModalCard.classList.remove('is-error-flash');
+    void els.utilitiesModalCard.offsetWidth;
+    els.utilitiesModalCard.classList.add('is-error-flash');
+  }
+  if (els.utilitiesCodeInput) {
+    els.utilitiesCodeInput.focus();
+    els.utilitiesCodeInput.select();
+  }
+}
+
+async function submitUtilitiesAccessCode(e) {
+  e.preventDefault();
+  if (!els.utilitiesCodeInput || !els.utilitiesUnlockBtn) return;
+
+  const submittedCode = els.utilitiesCodeInput.value;
+  if (!submittedCode) {
+    triggerGateErrorAnimation('Please enter the access code.');
+    return;
+  }
+
+  const prevLabel = els.utilitiesUnlockBtn.textContent;
+  els.utilitiesUnlockBtn.disabled = true;
+  els.utilitiesUnlockBtn.textContent = 'Verifying...';
+  els.utilitiesGateError?.classList.add('hidden');
+  els.utilitiesCodeFieldWrap?.classList.remove('is-invalid');
+
+  try {
+    const res = await fetch('/api/utilities/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: submittedCode }),
+      cache: 'no-store',
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.ok || typeof data.token !== 'string') {
+      triggerGateErrorAnimation(
+        data?.error || 'Access denied. Incorrect code — check uppercase and lowercase characters.'
+      );
+      return;
+    }
+
+    utilitiesSessionToken = data.token;
+    const hydrated = await hydrateUtilitiesPanelFromServer();
+    if (!hydrated) {
+      triggerGateErrorAnimation('Unable to initialize Utilities session. Please try again.');
+      return;
+    }
+
+    els.utilitiesCodeInput.value = '';
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) {
+      els.utilitiesGateView?.classList.add('hidden');
+      els.utilitiesUnlockBurst?.classList.add('hidden');
+      els.utilitiesUnlockedSlot?.classList.remove('hidden');
+      return;
+    }
+
+    els.utilitiesGateView?.classList.add('hidden');
+    els.utilitiesUnlockBurst?.classList.remove('hidden');
+    if (els.utilitiesModalCard) {
+      els.utilitiesModalCard.classList.remove('is-unlock-flash');
+      void els.utilitiesModalCard.offsetWidth;
+      els.utilitiesModalCard.classList.add('is-unlock-flash');
+    }
+
+    window.setTimeout(() => {
+      els.utilitiesUnlockBurst?.classList.add('hidden');
+      if (isUtilitiesUnlocked()) {
+        els.utilitiesUnlockedSlot?.classList.remove('hidden');
+      } else {
+        showUtilitiesGateView();
+      }
+    }, 580);
+  } catch {
+    triggerGateErrorAnimation('Verification request failed. Please try again.');
+  } finally {
+    els.utilitiesUnlockBtn.disabled = false;
+    els.utilitiesUnlockBtn.textContent = prevLabel;
+  }
+}
+
+async function openUtilitiesModal() {
   els.utilitiesModal.classList.remove('hidden');
+
+  if (isUtilitiesUnlocked()) {
+    try {
+      const statusRes = await fetch('/api/utilities/status', {
+        headers: { Authorization: `Bearer ${utilitiesSessionToken}` },
+        cache: 'no-store',
+      });
+      const statusData = statusRes.ok ? await statusRes.json() : { unlocked: false };
+      if (statusData?.unlocked) {
+        if (!els.utilitiesUnlockedSlot?.children.length) {
+          const ok = await hydrateUtilitiesPanelFromServer();
+          if (!ok) {
+            showUtilitiesGateView();
+            els.utilitiesCodeInput?.focus();
+            return;
+          }
+        }
+        els.utilitiesGateView?.classList.add('hidden');
+        els.utilitiesUnlockBurst?.classList.add('hidden');
+        els.utilitiesUnlockedSlot?.classList.remove('hidden');
+        els.utilityStatusError?.classList.add('hidden');
+        els.utilityStatusSuccess?.classList.add('hidden');
+        applyTabCloak();
+        return;
+      }
+    } catch {
+      // Fall through to locked state
+    }
+    await lockUtilities({ reopenGate: false });
+  }
+
+  clearDynamicUtilitiesDom();
+  showUtilitiesGateView();
+  els.utilitiesCodeInput?.focus();
 }
 
 function closeUtilitiesModal() {
   els.utilitiesModal.classList.add('hidden');
-  els.utilityStatusError.classList.add('hidden');
-  els.utilityStatusSuccess.classList.add('hidden');
+  els.utilityStatusError?.classList.add('hidden');
+  els.utilityStatusSuccess?.classList.add('hidden');
+  els.utilitiesGateError?.classList.add('hidden');
+  els.utilitiesCodeFieldWrap?.classList.remove('is-invalid');
+  if (els.utilitiesCodeInput) {
+    els.utilitiesCodeInput.value = '';
+  }
 }
 
 function exportBackupJson() {
+  if (!isUtilitiesUnlocked()) {
+    openUtilitiesModal();
+    return;
+  }
   const payload = {
     version: 1,
     exportedAt: new Date().toISOString(),
@@ -1492,14 +2460,20 @@ function exportBackupJson() {
   link.remove();
   URL.revokeObjectURL(url);
 
-  els.utilityStatusError.classList.add('hidden');
-  els.utilityStatusSuccess.textContent = 'Backup file exported.';
-  els.utilityStatusSuccess.classList.remove('hidden');
+  if (els.utilityStatusError) els.utilityStatusError.classList.add('hidden');
+  if (els.utilityStatusSuccess) {
+    els.utilityStatusSuccess.textContent = 'Backup file exported.';
+    els.utilityStatusSuccess.classList.remove('hidden');
+  }
 }
 
 async function importBackupFile(file) {
-  els.utilityStatusError.classList.add('hidden');
-  els.utilityStatusSuccess.classList.add('hidden');
+  if (!isUtilitiesUnlocked()) {
+    openUtilitiesModal();
+    return;
+  }
+  els.utilityStatusError?.classList.add('hidden');
+  els.utilityStatusSuccess?.classList.add('hidden');
   if (!file) return;
 
   try {
@@ -1540,13 +2514,17 @@ async function importBackupFile(file) {
     syncFavoriteActiveButton();
     renderGamesGrid();
 
-    els.utilityStatusSuccess.textContent = 'Backup restored successfully.';
-    els.utilityStatusSuccess.classList.remove('hidden');
+    if (els.utilityStatusSuccess) {
+      els.utilityStatusSuccess.textContent = 'Backup restored successfully.';
+      els.utilityStatusSuccess.classList.remove('hidden');
+    }
   } catch {
-    els.utilityStatusError.textContent = 'Could not read that backup file. Make sure it is a valid ChickenDuck JSON backup.';
-    els.utilityStatusError.classList.remove('hidden');
+    if (els.utilityStatusError) {
+      els.utilityStatusError.textContent = 'Could not read that backup file. Make sure it is a valid ChickenDuck JSON backup.';
+      els.utilityStatusError.classList.remove('hidden');
+    }
   } finally {
-    els.importBackupInput.value = '';
+    if (els.importBackupInput) els.importBackupInput.value = '';
   }
 }
 
@@ -1563,42 +2541,37 @@ function triggerTextDownload(filename, content, mimeType = 'text/plain;charset=u
 }
 
 async function fetchSiteSourceFiles() {
-  try {
-    const res = await fetch('./site-source.json', { cache: 'no-store' });
-    if (res.ok) {
-      const bundle = await res.json();
-      if (bundle && Array.isArray(bundle.files) && bundle.files.length > 0) {
-        return bundle.files;
-      }
-    }
-  } catch {
-    // Fallback to direct static file fetches below
+  if (!isUtilitiesUnlocked()) {
+    openUtilitiesModal();
+    throw new Error('Utilities access verification required.');
   }
 
-  const paths = [
-    { path: 'index.html', label: 'HTML Structure (index.html)' },
-    { path: 'src/styles.css', label: 'Stylesheet & RGB Border Theme (src/styles.css)' },
-    { path: 'src/main.js', label: 'Main App, Catalog, Accounts & Utilities (src/main.js)' },
-    { path: 'src/messaging.js', label: 'Discord-Style Messaging & Groups (src/messaging.js)' },
-    { path: 'games.json', label: 'Game Catalog JSON (games.json)' },
-  ];
+  const res = await fetch('/api/utilities/site-source', {
+    headers: { Authorization: `Bearer ${utilitiesSessionToken}` },
+    cache: 'no-store',
+  });
 
-  const fetched = [];
-  for (const item of paths) {
-    const resp = await fetch(`./${item.path}`, { cache: 'no-store' });
-    if (!resp.ok) throw new Error(`Could not load ${item.path}`);
-    fetched.push({
-      path: item.path,
-      label: item.label,
-      content: await resp.text(),
-    });
+  if (res.status === 401) {
+    await lockUtilities({ reopenGate: true });
+    throw new Error('Utilities access expired. Please re-enter the access code.');
   }
-  return fetched;
+  if (!res.ok) {
+    throw new Error('Unable to load protected site source bundle.');
+  }
+  const bundle = await res.json();
+  if (!bundle || !Array.isArray(bundle.files) || bundle.files.length === 0) {
+    throw new Error('Site source bundle is empty.');
+  }
+  return bundle.files;
 }
 
 async function downloadLabeledSiteCode() {
-  els.utilityStatusError.classList.add('hidden');
-  els.utilityStatusSuccess.classList.add('hidden');
+  if (!isUtilitiesUnlocked() || !els.downloadLabeledCodeBtn) {
+    openUtilitiesModal();
+    return;
+  }
+  els.utilityStatusError?.classList.add('hidden');
+  els.utilityStatusSuccess?.classList.add('hidden');
   const prevText = els.downloadLabeledCodeBtn.textContent;
   els.downloadLabeledCodeBtn.disabled = true;
   els.downloadLabeledCodeBtn.textContent = 'Preparing...';
@@ -1633,8 +2606,12 @@ async function downloadLabeledSiteCode() {
 }
 
 async function downloadSingleFileHtml() {
-  els.utilityStatusError.classList.add('hidden');
-  els.utilityStatusSuccess.classList.add('hidden');
+  if (!isUtilitiesUnlocked() || !els.downloadSingleHtmlBtn) {
+    openUtilitiesModal();
+    return;
+  }
+  els.utilityStatusError?.classList.add('hidden');
+  els.utilityStatusSuccess?.classList.add('hidden');
   const prevText = els.downloadSingleHtmlBtn.textContent;
   els.downloadSingleHtmlBtn.disabled = true;
   els.downloadSingleHtmlBtn.textContent = 'Bundling...';
@@ -1644,6 +2621,8 @@ async function downloadSingleFileHtml() {
     const byPath = new Map(files.map((f) => [f.path, f.content]));
     let html = byPath.get('index.html');
     const css = byPath.get('src/styles.css');
+    const arenaJs = byPath.get('src/arenaFx.js') || '';
+    const adminJs = byPath.get('src/admin.js') || '';
     const mainJs = byPath.get('src/main.js');
     const msgJs = byPath.get('src/messaging.js');
     const gamesJson = byPath.get('games.json');
@@ -1653,10 +2632,17 @@ async function downloadSingleFileHtml() {
     }
 
     const safeCss = css.replace(/<\/style>/gi, '<\\/style>');
+    const cleanArenaJs = arenaJs
+      .replace(/^export\s+function\s+observeReveals/m, 'function observeReveals')
+      .replace(/^export\s+function\s+initArenaDecorations/m, 'function initArenaDecorations');
+    const cleanAdminJs = adminJs.replace(/^export\s+function\s+createAdminModule/m, 'function createAdminModule');
     const cleanMsgJs = msgJs
       .replace(/^export\s+const\s+STORAGE_DISCORD/m, 'const STORAGE_DISCORD')
       .replace(/^export\s+function\s+createDiscordModule/m, 'function createDiscordModule');
-    const cleanMainJs = mainJs.replace(/^\s*import\s*\{\s*createDiscordModule\s*\}\s*from\s*['"]\.\/messaging\.js['"];\s*\n?/m, '');
+    const cleanMainJs = mainJs
+      .replace(/^\s*import\s*\{\s*createDiscordModule\s*\}\s*from\s*['"]\.\/messaging\.js['"];\s*\n?/m, '')
+      .replace(/^\s*import\s*\{\s*createAdminModule\s*\}\s*from\s*['"]\.\/admin\.js['"];\s*\n?/m, '')
+      .replace(/^\s*import\s*\{\s*initArenaDecorations\s*,\s*observeReveals\s*\}\s*from\s*['"]\.\/arenaFx\.js['"];\s*\n?/m, '');
 
     const combinedJs = [
       '/* ==========================================================================',
@@ -1665,12 +2651,22 @@ async function downloadSingleFileHtml() {
       `const INLINE_GAMES_CATALOG = ${gamesJson ? gamesJson.trim() : '{"games": []}'};`,
       '',
       '/* ==========================================================================',
-      '   [PART 2] DISCORD-STYLE MESSAGING & GROUPS (src/messaging.js)',
+      '   [PART 2] ESPORTS VISUALS, PARALLAX & SCROLL ANIMATIONS (src/arenaFx.js)',
+      '   ========================================================================== */',
+      cleanArenaJs,
+      '',
+      '/* ==========================================================================',
+      '   [PART 3] ADMIN COMMAND CENTER (src/admin.js)',
+      '   ========================================================================== */',
+      cleanAdminJs,
+      '',
+      '/* ==========================================================================',
+      '   [PART 4] DISCORD-STYLE MESSAGING & GROUPS (src/messaging.js)',
       '   ========================================================================== */',
       cleanMsgJs,
       '',
       '/* ==========================================================================',
-      '   [PART 3] MAIN APPLICATION, ACCOUNTS & UTILITIES (src/main.js)',
+      '   [PART 5] MAIN APPLICATION, ACCOUNTS & UTILITIES (src/main.js)',
       '   ========================================================================== */',
       cleanMainJs.replace(
         "const response = await fetch('./games.json');",
@@ -1714,6 +2710,23 @@ function bindEvents() {
     e.preventDefault();
     setActiveView('all', { resetSearch: true });
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  els.heroPlayFeaturedBtn?.addEventListener('click', () => {
+    const allGames = getAllGames();
+    if (!allGames.length) {
+      openAddModal();
+      return;
+    }
+    const target = allGames.find((g) => g.featured) || allGames[0];
+    launchGame(target.id);
+  });
+
+  els.heroExploreBtn?.addEventListener('click', () => {
+    const dest = els.featuredSection && !els.featuredSection.classList.contains('hidden')
+      ? els.featuredSection
+      : els.catalogSection;
+    dest?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
   els.navLinks.forEach((btn) => {
@@ -1883,6 +2896,8 @@ function bindEvents() {
   els.reloadFrameBtn.addEventListener('click', () => {
     const iframe = els.iframeContainer.querySelector('iframe');
     if (iframe) {
+      showPlayerLoading(els.playerTitle.textContent);
+      iframe.addEventListener('load', () => hidePlayerLoading(), { once: true });
       iframe.src = iframe.src;
     }
   });
@@ -2063,56 +3078,54 @@ function bindEvents() {
   els.openUtilitiesBtn.addEventListener('click', openUtilitiesModal);
   els.footerUtilitiesBtn.addEventListener('click', openUtilitiesModal);
   els.closeUtilitiesModalBtn.addEventListener('click', closeUtilitiesModal);
-  els.doneUtilitiesBtn.addEventListener('click', closeUtilitiesModal);
   els.utilitiesModal.addEventListener('click', (e) => {
     if (e.target === els.utilitiesModal) closeUtilitiesModal();
   });
-
-  els.cloakPresetBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const cloakId = btn.dataset.cloak;
-      if (!CLOAK_PRESETS[cloakId]) return;
-      state.utilities.cloakId = cloakId;
-      state.utilities.customTitle = '';
-      saveJson(STORAGE_UTILS, state.utilities);
-      applyTabCloak();
-    });
+  els.utilitiesGateForm?.addEventListener('submit', submitUtilitiesAccessCode);
+  els.toggleUtilitiesCodeBtn?.addEventListener('click', () => {
+    if (!els.utilitiesCodeInput || !els.toggleUtilitiesCodeBtn) return;
+    const nextReveal = els.utilitiesCodeInput.type === 'password';
+    els.utilitiesCodeInput.type = nextReveal ? 'text' : 'password';
+    els.toggleUtilitiesCodeBtn.textContent = nextReveal ? 'Hide' : 'Show';
+    els.toggleUtilitiesCodeBtn.setAttribute('aria-pressed', nextReveal ? 'true' : 'false');
   });
-
-  els.applyCustomCloakBtn.addEventListener('click', () => {
-    state.utilities.customTitle = els.customCloakTitleInput.value.trim();
-    saveJson(STORAGE_UTILS, state.utilities);
-    applyTabCloak();
+  els.utilitiesCodeInput?.addEventListener('input', () => {
+    els.utilitiesGateError?.classList.add('hidden');
+    els.utilitiesCodeFieldWrap?.classList.remove('is-invalid');
   });
-
-  els.resetCloakBtn.addEventListener('click', () => {
-    state.utilities.cloakId = 'default';
-    state.utilities.customTitle = '';
-    saveJson(STORAGE_UTILS, state.utilities);
-    applyTabCloak();
-  });
-
-  els.togglePanicKeyBtn.addEventListener('click', () => {
-    state.utilities.panicEnabled = !state.utilities.panicEnabled;
-    saveJson(STORAGE_UTILS, state.utilities);
-    applyTabCloak();
-  });
-
-  els.launchPanicFromModalBtn.addEventListener('click', () => togglePanicScreen(true));
-  els.exitPanicBtn.addEventListener('click', () => togglePanicScreen(false));
-  els.exportBackupBtn.addEventListener('click', exportBackupJson);
-  els.importBackupInput.addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (file) importBackupFile(file);
-  });
-  els.downloadLabeledCodeBtn.addEventListener('click', downloadLabeledSiteCode);
-  els.downloadSingleHtmlBtn.addEventListener('click', downloadSingleFileHtml);
   els.footerDownloadCodeBtn.addEventListener('click', openUtilitiesModal);
 
   els.openMessagesBtn.addEventListener('click', () => discord?.openWorkspace());
   els.heroOpenMessagesBtn.addEventListener('click', () => discord?.openWorkspace());
   els.toolbarMessagesBtn.addEventListener('click', () => discord?.openWorkspace());
   els.footerMessagesBtn.addEventListener('click', () => discord?.openWorkspace());
+
+  els.openChessArenaBtn?.addEventListener('click', () => openChessArenaView({ tab: 'hub' }));
+  els.heroOpenChessBtn?.addEventListener('click', () => openChessArenaView({ tab: 'hub' }));
+  els.footerChessBtn?.addEventListener('click', () => openChessArenaView({ tab: 'hub' }));
+
+  els.openAdminBtn?.addEventListener('click', () => admin?.openPortal());
+  els.footerAdminBtn?.addEventListener('click', () => admin?.openPortal());
+  els.maintenanceAdminBtn?.addEventListener('click', () => admin?.openPortal());
+  els.maintenanceRefreshBtn?.addEventListener('click', () => refreshSiteState(false));
+  els.restrictionLogoutBtn?.addEventListener('click', () => logoutAccount());
+  els.banAppealForm?.addEventListener('submit', submitBanAppealForm);
+
+  els.openReportModalBtn?.addEventListener('click', () => openReportModal('GAME', ''));
+  els.footerReportBtn?.addEventListener('click', () => openReportModal('OTHER', ''));
+  els.reportActiveGameBtn?.addEventListener('click', () => {
+    const g = getAllGames().find((item) => item.id === state.activeGameId);
+    openReportModal('GAME', g ? g.title : '');
+  });
+  els.closeReportModalBtn?.addEventListener('click', closeReportModal);
+  els.cancelReportBtn?.addEventListener('click', closeReportModal);
+  els.reportModal?.addEventListener('click', (e) => {
+    if (e.target === els.reportModal) closeReportModal();
+  });
+  els.reportForm?.addEventListener('submit', submitReportForm);
+
+  window.addEventListener('hashchange', handlePortalUrlNavigation);
+  window.addEventListener('popstate', handlePortalUrlNavigation);
 
   window.addEventListener('keydown', (e) => {
     const target = e.target;
@@ -2123,15 +3136,25 @@ function bindEvents() {
         target.tagName === 'SELECT' ||
         target.isContentEditable);
 
-    if (!isTyping && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === '`' && state.utilities.panicEnabled) {
+    if (
+      !isTyping &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      e.key === '`' &&
+      state.utilities.panicEnabled &&
+      isUtilitiesUnlocked()
+    ) {
       e.preventDefault();
       togglePanicScreen();
       return;
     }
 
     if (e.key === 'Escape') {
+      if (admin?.handleEscape()) return;
       if (state.isPanicOpen) togglePanicScreen(false);
       else if (discord?.handleEscape()) return;
+      else if (els.reportModal && !els.reportModal.classList.contains('hidden')) closeReportModal();
       else if (!els.profileModal.classList.contains('hidden')) closeProfileModal();
       else if (!els.utilitiesModal.classList.contains('hidden')) closeUtilitiesModal();
       else if (!els.authModal.classList.contains('hidden')) closeAuthModal();
@@ -2146,6 +3169,268 @@ function bindEvents() {
       }
     }
   });
+}
+
+function handlePortalUrlNavigation() {
+  const path = window.location.pathname.toLowerCase();
+  const hash = window.location.hash.toLowerCase();
+  const params = new URLSearchParams(window.location.search);
+  const wantsUtilities =
+    path === '/utilities' ||
+    path.endsWith('/utilities') ||
+    hash === '#utilities' ||
+    params.has('utilities');
+
+  const wantsAdmin =
+    path === '/admin' ||
+    path.endsWith('/admin') ||
+    hash === '#admin' ||
+    params.has('admin');
+
+  const chessRoom = params.get('chessRoom');
+  const chessMatch = params.get('chessMatch');
+  const wantsChess = path === '/chess' || path.endsWith('/chess') || hash === '#chess' || Boolean(chessRoom) || Boolean(chessMatch);
+
+  if (wantsUtilities) {
+    openUtilitiesModal();
+  } else if (wantsAdmin) {
+    admin?.openPortal();
+  } else if (wantsChess) {
+    openChessArenaView({
+      roomCode: chessRoom || undefined,
+      matchId: chessMatch || undefined,
+      tab: 'hub',
+    });
+  }
+}
+
+async function syncCurrentAccountWithServer(mode = 'sync', errorEl = null) {
+  if (!state.currentUser) return true;
+  const account = getCurrentAccount();
+  if (!account) return true;
+  try {
+    const res = await fetch('/api/site/users/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: account.username,
+        displayName: account.displayName || account.username,
+        bio: account.bio || '',
+        avatar: account.avatar || '',
+        mode,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok === false) {
+      if (errorEl) {
+        errorEl.textContent = data.error || 'Account registration blocked by server settings.';
+        errorEl.classList.remove('hidden');
+      }
+      return false;
+    }
+    if (data.user) {
+      state.siteState.userStatus = data.user;
+    }
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+function renderSiteAnnouncements() {
+  const bar = els.siteAnnouncementBar;
+  if (!bar) return;
+  const list = state.siteState.announcements || [];
+  if (list.length === 0) {
+    bar.innerHTML = '';
+    bar.classList.add('hidden');
+    return;
+  }
+  bar.classList.remove('hidden');
+  bar.innerHTML = list
+    .slice(0, 3)
+    .map(
+      (a) => `
+      <div class="site-announcement-pill sev-${escapeHtml(String(a.severity || 'INFO').toLowerCase())}">
+        <span class="ann-badge">${escapeHtml(a.severity || 'INFO')}</span>
+        <strong>${escapeHtml(a.title)}:</strong>
+        <span>${escapeHtml(a.body)}</span>
+      </div>
+    `
+    )
+    .join('');
+}
+
+function renderSiteRestrictions() {
+  const maint = state.siteState.maintenanceMode;
+  const staffBypass = Boolean(state.siteState.isStaffBypass || admin?.isAuthenticated?.());
+
+  if (els.maintenanceOverlay) {
+    const showMaint = Boolean(maint?.enabled) && !staffBypass;
+    els.maintenanceOverlay.classList.toggle('hidden', !showMaint);
+    if (showMaint && els.maintenanceMessageText) {
+      els.maintenanceMessageText.textContent =
+        maint.message || 'Scheduled server maintenance is currently underway. Normal gameplay will resume shortly.';
+    }
+  }
+
+  const u = state.siteState.userStatus;
+  if (els.accountRestrictionOverlay) {
+    const isRestricted = Boolean(state.currentUser && u && (u.status === 'BANNED' || u.status === 'SUSPENDED'));
+    els.accountRestrictionOverlay.classList.toggle('hidden', !isRestricted);
+    if (isRestricted) {
+      const isBan = u.status === 'BANNED';
+      els.restrictionHeading.textContent = isBan ? 'Account Banned' : 'Account Temporarily Suspended';
+      const ban = u.activeBan;
+      const expiryLine = isBan
+        ? ban?.ban_type === 'PERMANENT' || !ban?.expires_at
+          ? 'Permanent Ban'
+          : `Temporary Ban until ${new Date(ban.expires_at).toLocaleString()}`
+        : `Suspended until ${u.suspendedUntil ? new Date(u.suspendedUntil).toLocaleString() : 'further notice'}`;
+
+      els.restrictionMetaBox.innerHTML = `
+        <p><strong>Account:</strong> @${escapeHtml(u.username)}</p>
+        <p><strong>Enforcement:</strong> ${escapeHtml(expiryLine)}</p>
+        <p><strong>Reason:</strong> ${escapeHtml(ban?.reason || 'Moderation policy enforcement')}</p>
+        ${ban?.moderator_username ? `<p><strong>Issued By:</strong> ${escapeHtml(ban.moderator_username)}</p>` : ''}
+      `;
+
+      const appeal = u.latestAppeal;
+      const allowAppeals = state.siteState.globalSettings?.allowBanAppeals !== false;
+      if (isBan && allowAppeals && (!appeal || (ban && appeal.ban_id !== ban.id))) {
+        els.restrictionAppealSection?.classList.remove('hidden');
+        els.restrictionAppealStatusBox?.classList.add('hidden');
+      } else {
+        els.restrictionAppealSection?.classList.add('hidden');
+        if (appeal && els.restrictionAppealStatusBox) {
+          els.restrictionAppealStatusBox.classList.remove('hidden');
+          els.restrictionAppealStatusBox.innerHTML = `
+            <p><strong>Appeal Status:</strong> ${escapeHtml(appeal.status)}</p>
+            ${appeal.review_note ? `<p><strong>Staff Note:</strong> ${escapeHtml(appeal.review_note)}</p>` : ''}
+          `;
+        } else {
+          els.restrictionAppealStatusBox?.classList.add('hidden');
+        }
+      }
+    }
+  }
+}
+
+async function refreshSiteState(trackVisit = false) {
+  try {
+    const q = new URLSearchParams();
+    if (trackVisit) q.set('trackVisit', '1');
+    if (state.currentUser) q.set('username', state.currentUser);
+    const res = await fetch(`/api/site/state?${q.toString()}`, {
+      headers: { ...(admin?.getAuthHeaders?.() || {}) },
+      cache: 'no-store',
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const prevDisabled = JSON.stringify(state.siteState.disabledGameIds || []);
+    state.siteState = {
+      maintenanceMode: data.maintenanceMode || { enabled: false, message: '' },
+      globalSettings: data.globalSettings || state.siteState.globalSettings,
+      announcements: Array.isArray(data.announcements) ? data.announcements : [],
+      disabledGameIds: Array.isArray(data.disabledGameIds) ? data.disabledGameIds : [],
+      userStatus: data.userStatus || null,
+      isStaffBypass: Boolean(data.isStaffBypass),
+    };
+    renderSiteAnnouncements();
+    renderSiteRestrictions();
+    if (JSON.stringify(state.siteState.disabledGameIds) !== prevDisabled) {
+      renderGamesGrid();
+      syncAccountUI();
+    }
+  } catch {
+    // Ignore transient network failures
+  }
+}
+
+function openReportModal(defaultType = 'GAME', defaultRef = '') {
+  if (!els.reportModal) return;
+  els.reportForm?.reset();
+  els.reportFormError?.classList.add('hidden');
+  els.reportFormSuccess?.classList.add('hidden');
+  if (els.reportTargetTypeInput) els.reportTargetTypeInput.value = defaultType;
+  if (els.reportTargetRefInput && defaultRef) els.reportTargetRefInput.value = defaultRef;
+  els.reportModal.classList.remove('hidden');
+  els.reportTargetRefInput?.focus();
+}
+
+function closeReportModal() {
+  els.reportModal?.classList.add('hidden');
+}
+
+async function submitReportForm(e) {
+  e.preventDefault();
+  els.reportFormError?.classList.add('hidden');
+  els.reportFormSuccess?.classList.add('hidden');
+  try {
+    const res = await fetch('/api/site/reports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        reporterUsername: state.currentUser || 'Guest',
+        targetType: els.reportTargetTypeInput?.value || 'OTHER',
+        targetRef: els.reportTargetRefInput?.value.trim() || '',
+        reason: els.reportReasonInput?.value.trim() || '',
+        details: els.reportDetailsInput?.value.trim() || '',
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok === false) {
+      throw new Error(data.error || 'Unable to submit report.');
+    }
+    els.reportFormSuccess.textContent = `Report ${data.id} submitted to moderation staff.`;
+    els.reportFormSuccess.classList.remove('hidden');
+    els.reportForm.reset();
+  } catch (err) {
+    els.reportFormError.textContent = err.message;
+    els.reportFormError.classList.remove('hidden');
+  }
+}
+
+async function submitBanAppealForm(e) {
+  e.preventDefault();
+  els.banAppealError?.classList.add('hidden');
+  els.banAppealSuccess?.classList.add('hidden');
+  try {
+    const res = await fetch('/api/site/appeals', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: state.currentUser || '',
+        message: els.banAppealMessageInput?.value.trim() || '',
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok === false) {
+      throw new Error(data.error || 'Unable to submit appeal.');
+    }
+    els.banAppealSuccess.textContent = `Appeal ${data.id} submitted for review.`;
+    els.banAppealSuccess.classList.remove('hidden');
+    els.banAppealMessageInput.value = '';
+    await refreshSiteState(false);
+  } catch (err) {
+    els.banAppealError.textContent = err.message;
+    els.banAppealError.classList.remove('hidden');
+  }
+}
+
+function getChatRestrictionReason() {
+  if (state.siteState.globalSettings?.chatEnabled === false) {
+    return 'Chat is currently disabled by server settings.';
+  }
+  const u = state.siteState.userStatus;
+  if (u && u.status === 'MUTED') {
+    const until = u.mutedUntil ? new Date(u.mutedUntil).toLocaleTimeString() : 'later';
+    return `You are muted until ${until}.`;
+  }
+  if (u && (u.status === 'BANNED' || u.status === 'SUSPENDED')) {
+    return `Your account is ${u.status.toLowerCase()}.`;
+  }
+  return '';
 }
 
 async function init() {
@@ -2165,6 +3450,21 @@ async function init() {
   loadUserData();
   applyTabCloak();
   applyAspectRatio(state.utilities.aspectRatio);
+  admin = createAdminModule({
+    escapeHtml,
+    onSiteStateChanged: () => refreshSiteState(false),
+  });
+  chessArena = createChessArenaModule({
+    containerEl: els.chessArenaSection,
+    escapeHtml,
+    defaultAvatar: DEFAULT_FAVICON,
+    getCurrentUser: () => state.currentUser,
+    getCurrentAccount,
+    getAccounts,
+    openAuthModal,
+    getChatRestrictionReason,
+    onBackToLibrary: () => setActiveView('all'),
+  });
   discord = createDiscordModule({
     defaultAvatar: DEFAULT_FAVICON,
     getAccounts,
@@ -2179,8 +3479,11 @@ async function init() {
     launchGame,
     logoutAccount,
     syncAccountUI,
+    getChatRestrictionReason,
   });
   bindEvents();
+  initArenaDecorations();
+  handlePortalUrlNavigation();
 
   try {
     const response = await fetch('./games.json');
@@ -2192,7 +3495,22 @@ async function init() {
     console.warn('Loaded built-in game catalog fallback:', err);
   }
 
+  await syncCurrentAccountWithServer('sync');
+  await refreshSiteState(true);
+
+  window.setInterval(() => {
+    if (state.currentUser) {
+      fetch('/api/site/heartbeat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: state.currentUser }),
+      }).catch(() => {});
+    }
+    refreshSiteState(false);
+  }, 45000);
+
   renderGamesGrid();
+  observeReveals(document);
 }
 
 init();

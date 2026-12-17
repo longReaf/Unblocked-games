@@ -19,7 +19,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./src/styles.css" />
@@ -28,13 +28,12 @@
     <div class="site-wallpaper" aria-hidden="true">
       <img
         class="site-wallpaper-img"
-        src="./assets/aistudio/iLZhIr_e51d0afa.gif"
+        src="./src/assets/images/esports_crimson_backdrop_1797394840632.jpg"
         alt=""
         referrerpolicy="no-referrer"
       />
       <div class="site-wallpaper-scrim"></div>
     </div>
-    <div class="rgb-viewport-frame" aria-hidden="true"></div>
 
     <header class="site-header">
       <a href="#top" class="brand-wordmark" id="brandHome">
@@ -52,6 +51,7 @@
         <button type="button" class="nav-link is-active" data-view="all">All Games</button>
         <button type="button" class="nav-link" data-view="recent">Recently Played</button>
         <button type="button" class="nav-link" data-view="favorites">Favorites</button>
+        <button type="button" class="nav-link nav-link-chess" id="openChessArenaBtn">Chess Arena</button>
         <button type="button" class="nav-link" id="openAddModalBtn">Add Game</button>
         <button type="button" class="nav-link" id="openRequestModalBtn">Request Game</button>
         <button type="button" class="nav-link" id="openMessagesBtn">Messages</button>
@@ -62,6 +62,7 @@
           class="nav-link"
           >Chat room</a
         >
+        <button type="button" class="nav-link nav-link-admin" id="openAdminBtn">Admin</button>
       </nav>
 
       <div class="header-action">
@@ -80,7 +81,11 @@
     </header>
 
     <main id="top" class="main-shell">
-      <section class="player-stage rgb-frame hidden" id="playerStage" aria-label="Game Player">
+      <section class="site-announcements-bar hidden" id="siteAnnouncementBar" aria-label="Server Announcements"></section>
+
+      <section class="chess-arena-section hidden" id="chessArenaSection" aria-label="Chess Arena"></section>
+
+      <section class="player-stage hidden" id="playerStage" aria-label="Game Player">
         <div class="player-bar">
           <div class="player-meta">
             <button type="button" class="btn-ghost" id="backToLibraryBtn">Back to Library</button>
@@ -102,12 +107,19 @@
             <button type="button" class="btn-secondary" id="panicTriggerBtn">Study Cloak</button>
             <a href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary" id="openDirectLink">Open in Tab</a>
             <button type="button" class="btn-secondary" id="favoriteActiveBtn">Favorite</button>
+            <button type="button" class="btn-secondary" id="reportActiveGameBtn">Report</button>
             <button type="button" class="btn-secondary" id="reloadFrameBtn">Reload</button>
             <button type="button" class="btn-primary" id="fullscreenBtn">Fullscreen</button>
           </div>
         </div>
 
-        <div class="iframe-frame" id="iframeContainer"></div>
+        <div class="player-viewport-wrap">
+          <div class="iframe-frame" id="iframeContainer"></div>
+          <div class="player-loading-overlay hidden" id="playerLoadingOverlay" aria-hidden="true">
+            <div class="arena-loader-ring"></div>
+            <p class="arena-loader-text" id="playerLoadingLabel">Loading game...</p>
+          </div>
+        </div>
 
         <div class="player-footer">
           <p class="player-description" id="playerDescription"></p>
@@ -115,46 +127,55 @@
         </div>
       </section>
 
-      <section class="account-hero rgb-frame" id="accountHero" aria-label="Account Sign In and Benefits">
+      <section class="account-hero" id="accountHero" data-reveal="fade-up" aria-label="ChickenDuck Crimson Arena">
         <div class="account-hero-media" aria-hidden="true">
           <img
             class="account-hero-bg"
-            src="./src/assets/images/image_4dc9a229.png"
+            src="./src/assets/images/esports_crimson_backdrop_1797394840632.jpg"
             alt=""
             referrerpolicy="no-referrer"
           />
           <div class="account-hero-scrim"></div>
         </div>
+
         <div class="account-topics-col">
-          <p class="hero-kicker">Player Accounts</p>
-          <h1 class="hero-heading">Sign In to Save Your Game History</h1>
+          <p class="hero-kicker">Crimson Esports Launcher</p>
+          <h1 class="hero-heading">Built for Speed. Forged in Crimson.</h1>
           <p class="hero-summary">
-            Create an account or log in to keep your played games, favorites, and personal library organized on this browser.
+            Launch unblocked browser games at full throttle, customize your player profile, squad up with friends, chat in groups, and keep your session history saved locally.
           </p>
+
+          <div class="hero-cta-row">
+            <button type="button" class="btn-primary btn-cta-crimson" id="heroPlayFeaturedBtn">Play Featured Game</button>
+            <button type="button" class="btn-secondary" id="heroOpenChessBtn">Enter Chess Arena</button>
+            <button type="button" class="btn-secondary" id="heroExploreBtn">Explore Game Library</button>
+          </div>
+
+          <p class="hero-live-meta" id="heroLibraryMeta">Loading game catalog...</p>
 
           <div class="topics-grid">
             <div class="topic-item">
-              <h2 class="topic-title">01. Saved Play History</h2>
+              <h2 class="topic-title">01. Instant Launch</h2>
               <p class="topic-desc">
-                Every game you launch is automatically logged to your Recently Played list so you can jump back in anytime.
+                Open catalog or custom iframe titles with aspect-ratio controls, theater dimming, and session tracking.
               </p>
             </div>
             <div class="topic-item">
-              <h2 class="topic-title">02. Personal Favorites</h2>
+              <h2 class="topic-title">02. Profiles &amp; Friends</h2>
               <p class="topic-desc">
-                Star your favorite titles to build a curated collection linked directly to your username.
+                Customize your avatar and bio, send friend requests, and jump into Discord-style group chats.
               </p>
             </div>
             <div class="topic-item">
-              <h2 class="topic-title">03. Separate Profiles</h2>
+              <h2 class="topic-title">03. Smart Collections</h2>
               <p class="topic-desc">
-                Switch between multiple accounts on the same device while keeping each player's history private.
+                Jump straight back into recent matches, star your favorites, or request new titles anytime.
               </p>
             </div>
             <div class="topic-item">
-              <h2 class="topic-title">04. Instant Resume</h2>
+              <h2 class="topic-title">04. Privacy &amp; Utilities</h2>
               <p class="topic-desc">
-                Log back in whenever you return to restore your exact favorites and recent game order immediately.
+                Switch tab cloaks, trigger Study Cloak with the backtick key, and export backups in one click.
               </p>
             </div>
           </div>
@@ -242,7 +263,65 @@
         </div>
       </section>
 
-      <section class="catalog-section" id="catalogSection" aria-label="Game Catalog">
+      <div class="arena-divider" aria-hidden="true"></div>
+
+      <section class="featured-section" id="featuredSection" data-reveal="zoom-up" aria-label="Featured Games and Collections">
+        <div class="section-header-row">
+          <div>
+            <p class="section-kicker">Spotlight</p>
+            <h2 class="section-title">Featured Showcase &amp; Quick Access</h2>
+          </div>
+          <p class="section-sub-meta" id="featuredSectionMeta">Curated playable titles</p>
+        </div>
+
+        <div class="featured-layout">
+          <div class="featured-spotlight-slot" id="featuredSpotlightSlot"></div>
+          <div class="featured-collections-col" id="featuredCollectionsCol"></div>
+        </div>
+      </section>
+
+      <div class="arena-divider" aria-hidden="true"></div>
+
+      <section class="curated-lanes-section" id="curatedLanesSection" data-reveal="fade-up" aria-label="Popular and Recently Added Games">
+        <div class="curated-lanes-grid">
+          <div class="curated-lane-panel">
+            <div class="section-header-row">
+              <div>
+                <p class="section-kicker">Most Played</p>
+                <h2 class="section-title">Popular Games</h2>
+              </div>
+              <p class="section-sub-meta" id="popularGamesMeta">Top rotation</p>
+            </div>
+            <div class="lane-cards-list" id="popularGamesSlot"></div>
+          </div>
+
+          <div class="curated-lane-panel">
+            <div class="section-header-row">
+              <div>
+                <p class="section-kicker">Latest Drops</p>
+                <h2 class="section-title">Recently Added</h2>
+              </div>
+              <p class="section-sub-meta" id="recentAddedMeta">Catalog &amp; custom</p>
+            </div>
+            <div class="lane-cards-list" id="recentAddedGamesSlot"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="categories-hub-section" id="categoriesHubSection" data-reveal="zoom-up" aria-label="Game Categories">
+        <div class="section-header-row">
+          <div>
+            <p class="section-kicker">Divisions</p>
+            <h2 class="section-title">Browse by Category</h2>
+          </div>
+          <p class="section-sub-meta" id="categoriesHubMeta">Select a division to filter</p>
+        </div>
+        <div class="categories-hub-grid" id="categoriesHubGrid"></div>
+      </section>
+
+      <div class="arena-divider" aria-hidden="true"></div>
+
+      <section class="catalog-section" id="catalogSection" data-reveal="fade-up" aria-label="Game Catalog">
         <div class="catalog-toolbar">
           <div class="filter-tabs" role="tablist" aria-label="Game Categories" id="categoryTabs">
             <button type="button" class="tab-btn is-active" data-category="All" role="tab" aria-selected="true">All</button>
@@ -265,6 +344,7 @@
             </div>
             <button type="button" class="btn-secondary" id="randomGameBtn">Random Game</button>
             <button type="button" class="btn-secondary" id="toolbarMessagesBtn">Messages</button>
+            <button type="button" class="btn-secondary" id="openReportModalBtn">Report</button>
             <button type="button" class="btn-secondary" id="openUtilitiesBtn">Utilities</button>
             <a
               href="https://padlet.com/longreaf/chicken-duck-type-s026d2debd6ien9t1ket"
@@ -298,10 +378,13 @@
       <div class="footer-links">
         <button type="button" class="footer-link-btn" id="viewJsonBtn">Inspect games.json</button>
         <a href="./games.json" target="_blank" rel="noopener noreferrer">games.json</a>
+        <button type="button" class="footer-link-btn" id="footerChessBtn">Chess Arena</button>
         <button type="button" class="footer-link-btn" id="footerAddGameBtn">Add Custom Iframe</button>
         <button type="button" class="footer-link-btn" id="footerRequestGameBtn">Request a Game</button>
         <button type="button" class="footer-link-btn" id="footerMessagesBtn">Messages</button>
         <button type="button" class="footer-link-btn" id="footerUtilitiesBtn">Utilities</button>
+        <button type="button" class="footer-link-btn" id="footerReportBtn">Report Issue</button>
+        <button type="button" class="footer-link-btn" id="footerAdminBtn">Admin Panel</button>
         <button type="button" class="footer-link-btn" id="footerDownloadCodeBtn">Download Site Code</button>
         <a
           href="https://padlet.com/longreaf/chicken-duck-type-s026d2debd6ien9t1ket"
@@ -501,124 +584,91 @@
     </div>
 
     <div class="modal-backdrop hidden" id="utilitiesModal" role="dialog" aria-modal="true" aria-labelledby="utilitiesModalTitle">
-      <div class="modal-card modal-card-wide">
+      <div class="modal-card modal-card-wide utilities-modal-card" id="utilitiesModalCard">
         <div class="modal-head">
           <h2 id="utilitiesModalTitle">Portal Utilities</h2>
           <button type="button" class="btn-ghost" id="closeUtilitiesModalBtn" aria-label="Close modal">Close</button>
         </div>
-        <p class="modal-intro">
-          Customize tab cloaking, quick study decoy shortcuts, and JSON backups for your browser data.
-        </p>
 
-        <div class="utilities-stack">
-          <section class="utility-block" aria-labelledby="cloakSectionTitle">
-            <div class="utility-head">
-              <div>
-                <h3 class="utility-title" id="cloakSectionTitle">Tab Cloak</h3>
-                <p class="utility-desc">Disguise the browser tab title and icon while keeping your session open.</p>
-              </div>
-              <button type="button" class="footer-link-btn" id="resetCloakBtn">Reset Default</button>
-            </div>
-            <div class="cloak-presets" id="cloakPresets">
-              <button type="button" class="tab-btn is-active" data-cloak="default">ChickenDuck</button>
-              <button type="button" class="tab-btn" data-cloak="docs">Google Docs</button>
-              <button type="button" class="tab-btn" data-cloak="drive">Google Drive</button>
-              <button type="button" class="tab-btn" data-cloak="wiki">Wikipedia</button>
-              <button type="button" class="tab-btn" data-cloak="canvas">Canvas</button>
-            </div>
-            <div class="form-row">
-              <label for="customCloakTitleInput">Custom Tab Title (optional)</label>
-              <div class="inline-field-row">
-                <input
-                  id="customCloakTitleInput"
-                  type="text"
-                  maxlength="64"
-                  placeholder="e.g. Biology Study Guide"
-                />
-                <button type="button" class="btn-secondary" id="applyCustomCloakBtn">Apply</button>
-              </div>
-            </div>
-          </section>
+        <div class="utilities-gate-view" id="utilitiesGateView">
+          <div class="utilities-gate-crest" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="gateChromeRed" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ffdce2" />
+                  <stop offset="32%" stop-color="#ff1e3c" />
+                  <stop offset="68%" stop-color="#8b091c" />
+                  <stop offset="100%" stop-color="#ff5e7a" />
+                </linearGradient>
+                <linearGradient id="gateSilver" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ffffff" />
+                  <stop offset="50%" stop-color="#a2a7ba" />
+                  <stop offset="100%" stop-color="#3c4050" />
+                </linearGradient>
+              </defs>
+              <polygon points="32,4 56,14 56,34 32,58 8,34 8,14" fill="#060609" stroke="url(#gateChromeRed)" stroke-width="2.4" />
+              <polygon points="32,10 50,18 50,33 32,51 14,33 14,18" fill="none" stroke="url(#gateSilver)" stroke-width="1" stroke-opacity="0.55" />
+              <rect x="22" y="29" width="20" height="15" rx="3" fill="#0d0d13" stroke="url(#gateChromeRed)" stroke-width="2" />
+              <path d="M25 29V24C25 20.1 28.1 17 32 17C35.9 17 39 20.1 39 24V29" stroke="url(#gateSilver)" stroke-width="2.2" stroke-linecap="round" />
+              <circle cx="32" cy="36.5" r="2.2" fill="#ff2446" />
+            </svg>
+          </div>
 
-          <section class="utility-block" aria-labelledby="panicSectionTitle">
-            <div class="utility-head">
-              <div>
-                <h3 class="utility-title" id="panicSectionTitle">Study Cloak &amp; Panic Key</h3>
-                <p class="utility-desc">
-                  Press the backtick key (<kbd>`</kbd>) outside text inputs or click below to switch instantly to clean study notes.
-                </p>
-              </div>
-              <button type="button" class="btn-secondary" id="togglePanicKeyBtn" aria-pressed="true">Hotkey: On</button>
-            </div>
-            <div class="utility-actions">
-              <button type="button" class="btn-primary" id="launchPanicFromModalBtn">Activate Study Cloak</button>
-            </div>
-          </section>
+          <p class="utilities-gate-eyebrow">Protected System Vault</p>
+          <h3 class="utilities-gate-title">Utilities Access Verification</h3>
+          <p class="utilities-gate-desc">
+            Enter the case-sensitive access code to unlock Tab Cloak, Study Cloak, Backups, and Site Source Tools.
+          </p>
 
-          <section class="utility-block" aria-labelledby="backupSectionTitle">
-            <div class="utility-head">
-              <div>
-                <h3 class="utility-title" id="backupSectionTitle">Backup &amp; Restore Data</h3>
-                <p class="utility-desc">
-                  Export your local accounts, play history, favorites, custom games, requests, and utility preferences to JSON.
-                </p>
-              </div>
+          <form id="utilitiesGateForm" class="utilities-gate-form" autocomplete="off">
+            <label for="utilitiesCodeInput" class="sr-only">Access Code</label>
+            <div class="utilities-code-field-wrap" id="utilitiesCodeFieldWrap">
+              <input
+                id="utilitiesCodeInput"
+                type="password"
+                class="utilities-code-input"
+                placeholder="Enter access code"
+                autocomplete="off"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                maxlength="128"
+                required
+              />
+              <button
+                type="button"
+                class="utilities-code-reveal-btn"
+                id="toggleUtilitiesCodeBtn"
+                aria-label="Show access code"
+                aria-pressed="false"
+              >
+                Show
+              </button>
             </div>
-            <div class="utility-actions">
-              <button type="button" class="btn-secondary" id="exportBackupBtn">Export Backup (.json)</button>
-              <label for="importBackupInput" class="btn-secondary file-trigger-btn">Import Backup (.json)</label>
-              <input id="importBackupInput" type="file" accept="application/json,.json" class="sr-only" />
-            </div>
-          </section>
 
-          <section class="utility-block" aria-labelledby="sourceCodeSectionTitle">
-            <div class="utility-head">
-              <div>
-                <h3 class="utility-title" id="sourceCodeSectionTitle">Download Entire Site Code</h3>
-                <p class="utility-desc">
-                  Download every HTML, CSS, JavaScript, and JSON file labeled in one file, or as a merged single-file HTML bundle.
-                </p>
-              </div>
+            <div class="utilities-gate-error hidden" id="utilitiesGateError" role="alert"></div>
+
+            <div class="utilities-gate-actions">
+              <button type="submit" class="btn-primary btn-cta-crimson utilities-unlock-btn" id="utilitiesUnlockBtn">
+                Unlock Utilities
+              </button>
             </div>
-            <div class="utility-actions">
-              <button type="button" class="btn-primary" id="downloadLabeledCodeBtn">Download All Code (Labeled .txt)</button>
-              <button type="button" class="btn-secondary" id="downloadSingleHtmlBtn">Download Single-File HTML (.html)</button>
-            </div>
-            <p class="form-error hidden" id="utilityStatusError"></p>
-            <p class="form-success hidden" id="utilityStatusSuccess"></p>
-          </section>
+          </form>
         </div>
 
-        <div class="modal-actions">
-          <button type="button" class="btn-primary" id="doneUtilitiesBtn">Done</button>
+        <div class="utilities-unlock-burst hidden" id="utilitiesUnlockBurst" aria-hidden="true">
+          <div class="utilities-unlock-ring"></div>
+          <p class="utilities-unlock-label">Access Verified</p>
+          <p class="utilities-unlock-sub">Initializing Portal Utilities...</p>
         </div>
+
+        <div class="utilities-unlocked-slot hidden" id="utilitiesUnlockedSlot"></div>
       </div>
     </div>
 
     <div class="dim-lights-backdrop hidden" id="dimLightsBackdrop" aria-hidden="true"></div>
 
-    <section class="panic-screen hidden" id="panicScreen" aria-label="Study Notes View">
-      <header class="panic-topbar">
-        <span class="panic-doc-name">AP Biology — Unit 3 Study Notes</span>
-        <button type="button" class="panic-exit-btn" id="exitPanicBtn">Exit Study View</button>
-      </header>
-      <article class="panic-article">
-        <h1>Cellular Respiration &amp; Energy Transfer</h1>
-        <p class="panic-meta">Last edited today · Review Outline</p>
-        <h2>1. Glycolysis Overview</h2>
-        <p>
-          Glycolysis takes place in the cytosol and converts a six-carbon glucose molecule into two three-carbon pyruvate molecules. The pathway invests 2 ATP in early phosphorylation steps and produces 4 ATP along with 2 NADH, yielding a net gain of 2 ATP per glucose molecule.
-        </p>
-        <h2>2. Citric Acid Cycle</h2>
-        <p>
-          Inside the mitochondrial matrix, pyruvate is oxidized into acetyl-CoA before entering the citric acid cycle. Each turn of the cycle releases carbon dioxide and transfers high-energy electrons to NAD+ and FAD, generating NADH and FADH2 for oxidative phosphorylation.
-        </p>
-        <h2>3. Oxidative Phosphorylation</h2>
-        <p>
-          Electrons carried by NADH and FADH2 pass through protein complexes along the inner mitochondrial membrane, pumping protons into the intermembrane space. The resulting electrochemical gradient drives ATP synthase to phosphorylate ADP into ATP, with oxygen serving as the final electron acceptor.
-        </p>
-      </article>
-    </section>
+    <div id="panicScreenSlot"></div>
 
     <div class="modal-backdrop hidden" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
       <div class="modal-card modal-card-wide">
@@ -1138,6 +1188,222 @@
             </div>
           </form>
         </section>
+      </div>
+    </div>
+
+    <div class="modal-backdrop hidden" id="reportModal" role="dialog" aria-modal="true" aria-labelledby="reportModalTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="reportModalTitle">Submit Moderation Report</h2>
+          <button type="button" class="btn-ghost" id="closeReportModalBtn" aria-label="Close modal">Close</button>
+        </div>
+        <p class="modal-intro">
+          Report a broken game, inappropriate behavior, or suspicious activity to the ChickenDuck moderation team.
+        </p>
+        <form id="reportForm" class="modal-form">
+          <div class="form-split">
+            <div class="form-row">
+              <label for="reportTargetTypeInput">Category</label>
+              <select id="reportTargetTypeInput">
+                <option value="GAME">Broken / Inappropriate Game</option>
+                <option value="USER">Player Behavior</option>
+                <option value="CHAT">Chat Message</option>
+                <option value="OTHER">Suspicious / Other</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="reportTargetRefInput">Target (Game or Username)</label>
+              <input id="reportTargetRefInput" type="text" required maxlength="80" placeholder="e.g. Bloons TD 5 or @user" />
+            </div>
+          </div>
+          <div class="form-row">
+            <label for="reportReasonInput">Summary Reason</label>
+            <input id="reportReasonInput" type="text" required maxlength="120" placeholder="Brief summary of the issue" />
+          </div>
+          <div class="form-row">
+            <label for="reportDetailsInput">Additional Details (optional)</label>
+            <textarea id="reportDetailsInput" rows="3" maxlength="500" placeholder="Provide steps or context for staff review..."></textarea>
+          </div>
+          <p class="form-error hidden" id="reportFormError"></p>
+          <p class="form-success hidden" id="reportFormSuccess"></p>
+          <div class="modal-actions">
+            <button type="button" class="btn-secondary" id="cancelReportBtn">Cancel</button>
+            <button type="submit" class="btn-primary">Submit Report</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="site-blocker-overlay hidden" id="maintenanceOverlay" role="dialog" aria-modal="true" aria-labelledby="maintenanceHeading">
+      <div class="site-blocker-card">
+        <p class="admin-eyebrow">System Notice</p>
+        <h2 id="maintenanceHeading" class="site-blocker-title">Maintenance Mode Active</h2>
+        <p id="maintenanceMessageText" class="site-blocker-desc">
+          Scheduled server maintenance is currently underway. Normal gameplay will resume shortly.
+        </p>
+        <div class="site-blocker-actions">
+          <button type="button" class="btn-primary btn-cta-crimson" id="maintenanceRefreshBtn">Check Status</button>
+          <button type="button" class="btn-secondary" id="maintenanceAdminBtn">Staff / Owner Login</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="site-blocker-overlay hidden" id="accountRestrictionOverlay" role="dialog" aria-modal="true" aria-labelledby="restrictionHeading">
+      <div class="site-blocker-card">
+        <p class="admin-eyebrow">Account Enforcement</p>
+        <h2 id="restrictionHeading" class="site-blocker-title">Account Restricted</h2>
+        <div id="restrictionMetaBox" class="restriction-meta-box"></div>
+        <div id="restrictionAppealSection" class="restriction-appeal-box hidden">
+          <h3 class="restriction-appeal-title">Submit Ban Appeal</h3>
+          <form id="banAppealForm" class="modal-form">
+            <div class="form-row">
+              <label for="banAppealMessageInput">Explain why your ban should be lifted</label>
+              <textarea
+                id="banAppealMessageInput"
+                rows="3"
+                required
+                minlength="8"
+                maxlength="600"
+                placeholder="Write a respectful explanation for moderation review..."
+              ></textarea>
+            </div>
+            <p class="form-error hidden" id="banAppealError"></p>
+            <p class="form-success hidden" id="banAppealSuccess"></p>
+            <div class="modal-actions">
+              <button type="submit" class="btn-primary btn-cta-crimson" id="banAppealSubmitBtn">Submit Appeal</button>
+            </div>
+          </form>
+        </div>
+        <div id="restrictionAppealStatusBox" class="restriction-appeal-status hidden"></div>
+        <div class="site-blocker-actions">
+          <button type="button" class="btn-secondary" id="restrictionLogoutBtn">Log Out of Account</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="admin-portal-overlay hidden" id="adminPortalOverlay" role="dialog" aria-modal="true" aria-labelledby="adminPortalTitle">
+      <div class="admin-gate-shell" id="adminGateView">
+        <div class="admin-gate-topbar">
+          <span class="admin-eyebrow">ChickenDuck Command Architecture</span>
+          <button type="button" class="btn-ghost" id="closeAdminPortalBtn">Return to Site</button>
+        </div>
+
+        <div class="admin-gate-crest" aria-hidden="true">
+          <svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="adminChromeRed" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ffdce2" />
+                <stop offset="35%" stop-color="#ff1e3c" />
+                <stop offset="70%" stop-color="#7c0717" />
+                <stop offset="100%" stop-color="#ff5e7a" />
+              </linearGradient>
+              <linearGradient id="adminChromeSilver" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ffffff" />
+                <stop offset="50%" stop-color="#a2a7ba" />
+                <stop offset="100%" stop-color="#3c4050" />
+              </linearGradient>
+            </defs>
+            <polygon points="36,4 64,16 64,38 36,66 8,38 8,16" fill="#07070b" stroke="url(#adminChromeRed)" stroke-width="2.6" />
+            <polygon points="36,11 57,20 57,37 36,58 15,37 15,20" fill="none" stroke="url(#adminChromeSilver)" stroke-width="1.1" stroke-opacity="0.55" />
+            <path d="M36 22L47 28V40L36 48L25 40V28L36 22Z" fill="#12090e" stroke="url(#adminChromeRed)" stroke-width="2" />
+            <circle cx="36" cy="35" r="3.4" fill="#ff2446" />
+          </svg>
+        </div>
+
+        <h2 id="adminPortalTitle" class="admin-gate-title">Administration Command Gate</h2>
+        <p class="admin-gate-subtitle">
+          Verified credentials required. All sessions and actions are audited server-side.
+        </p>
+
+        <div class="admin-gate-tabs" role="tablist" aria-label="Authentication Rank">
+          <button type="button" class="tab-btn is-active" id="adminAuthTabOwner" role="tab" aria-selected="true">Owner Access</button>
+          <button type="button" class="tab-btn" id="adminAuthTabStaff" role="tab" aria-selected="false">Head Admin / Admin</button>
+        </div>
+
+        <form id="ownerLoginForm" class="admin-gate-form" autocomplete="off">
+          <div class="form-row">
+            <label for="ownerCodeInput">Master Owner Access Code</label>
+            <div class="utilities-code-field-wrap" id="ownerCodeFieldWrap">
+              <input
+                id="ownerCodeInput"
+                type="password"
+                class="utilities-code-input"
+                placeholder="Enter Owner master code"
+                autocomplete="off"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                maxlength="128"
+                required
+              />
+              <button type="button" class="utilities-code-reveal-btn" id="toggleOwnerCodeBtn" aria-pressed="false">Show</button>
+            </div>
+          </div>
+          <div class="utilities-gate-error hidden" id="ownerGateError" role="alert"></div>
+          <button type="submit" class="btn-primary btn-cta-crimson admin-auth-submit" id="ownerLoginSubmitBtn">
+            Authenticate Owner
+          </button>
+        </form>
+
+        <form id="staffLoginForm" class="admin-gate-form hidden" autocomplete="off">
+          <div class="form-row">
+            <label for="staffUsernameInput">Staff Username</label>
+            <input
+              id="staffUsernameInput"
+              type="text"
+              class="admin-gate-input"
+              placeholder="Assigned staff username"
+              autocomplete="username"
+              maxlength="32"
+              required
+            />
+          </div>
+          <div class="form-row">
+            <label for="staffPasswordInput">Staff Password</label>
+            <div class="utilities-code-field-wrap">
+              <input
+                id="staffPasswordInput"
+                type="password"
+                class="utilities-code-input"
+                placeholder="Enter staff password"
+                autocomplete="current-password"
+                maxlength="128"
+                required
+              />
+              <button type="button" class="utilities-code-reveal-btn" id="toggleStaffPasswordBtn" aria-pressed="false">Show</button>
+            </div>
+          </div>
+          <div class="utilities-gate-error hidden" id="staffGateError" role="alert"></div>
+          <button type="submit" class="btn-primary btn-cta-crimson admin-auth-submit" id="staffLoginSubmitBtn">
+            Authenticate Staff
+          </button>
+        </form>
+      </div>
+
+      <div class="utilities-unlock-burst hidden" id="adminUnlockBurst" aria-hidden="true">
+        <div class="utilities-unlock-ring"></div>
+        <p class="utilities-unlock-label" id="adminUnlockRankLabel">Clearance Verified</p>
+        <p class="utilities-unlock-sub">Initializing Administration Command Center...</p>
+      </div>
+
+      <div class="admin-workspace hidden" id="adminWorkspaceSlot"></div>
+    </div>
+
+    <div class="modal-backdrop admin-confirm-backdrop hidden" id="adminConfirmModal" role="dialog" aria-modal="true" aria-labelledby="adminConfirmTitle">
+      <div class="modal-card admin-confirm-card">
+        <div class="modal-head">
+          <h2 id="adminConfirmTitle">Confirm Administrative Action</h2>
+          <button type="button" class="btn-ghost" id="adminConfirmCloseBtn">Cancel</button>
+        </div>
+        <p class="modal-intro" id="adminConfirmMessage"></p>
+        <div class="form-row hidden" id="adminConfirmReasonWrap">
+          <label for="adminConfirmReasonInput" id="adminConfirmReasonLabel">Reason / Note</label>
+          <input id="adminConfirmReasonInput" type="text" maxlength="240" placeholder="Enter reason..." />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="adminConfirmCancelBtn">Cancel</button>
+          <button type="button" class="btn-primary btn-cta-crimson" id="adminConfirmProceedBtn">Confirm</button>
+        </div>
       </div>
     </div>
 

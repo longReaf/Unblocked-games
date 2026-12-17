@@ -1213,6 +1213,12 @@ export function createDiscordModule(deps) {
   function sendMessage() {
     const me = getMe();
     if (!me || !dcState.activeContextId) return;
+    const chatBlockedReason = deps.getChatRestrictionReason?.();
+    if (chatBlockedReason) {
+      dom.dcMessageInput.value = '';
+      dom.dcMessageInput.placeholder = chatBlockedReason;
+      return;
+    }
     const text = dom.dcMessageInput.value.trim();
     if (!text && !dcState.pendingAttachmentImage && !dcState.pendingSharedGameId) return;
 
