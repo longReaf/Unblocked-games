@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { createServer as createViteServer } from 'vite';
 import { createId, getDb } from './server/adminDb.ts';
+import { createAuthRouter } from './server/authRoutes.ts';
 import { createAdminRouter } from './server/adminRoutes.ts';
 import { createChessRouter } from './server/chessRoutes.ts';
 import { attachChessWebSocket } from './server/chessRealtime.ts';
@@ -316,6 +317,7 @@ async function startServer() {
     next();
   });
 
+  app.use('/api', createAuthRouter());
   app.use('/api', createAdminRouter());
 
   app.get('/api/utilities/status', (req, res) => {

@@ -151,9 +151,14 @@ function initSchema(db: DatabaseSync): void {
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      email TEXT NOT NULL DEFAULT '',
+      password_salt TEXT NOT NULL DEFAULT '',
+      password_hash TEXT NOT NULL DEFAULT '',
       display_name TEXT NOT NULL,
       bio TEXT NOT NULL DEFAULT '',
       avatar TEXT NOT NULL DEFAULT '',
+      favorites_json TEXT NOT NULL DEFAULT '[]',
+      recent_json TEXT NOT NULL DEFAULT '[]',
       role TEXT NOT NULL DEFAULT 'USER' CHECK(role IN ('OWNER','HEAD_ADMIN','ADMIN','USER')),
       status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK(status IN ('ACTIVE','MUTED','SUSPENDED','BANNED')),
       muted_until INTEGER,
@@ -163,6 +168,23 @@ function initSchema(db: DatabaseSync): void {
       last_active_at INTEGER NOT NULL,
       created_at INTEGER NOT NULL,
       is_online INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE TABLE IF NOT EXISTS user_sessions (
+      jti TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      username TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS admin_sessions (
+      jti TEXT PRIMARY KEY,
+      staff_id TEXT NOT NULL,
+      rank TEXT NOT NULL,
+      username TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS staff_accounts (
@@ -305,6 +327,44 @@ function initSchema(db: DatabaseSync): void {
       created_at INTEGER NOT NULL
     );
   `);
+
+  const existingCols = new Set(
+    (db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>).map((c) => c.name)
+  );
+  if (!existingCols.has('email')) {
+    db.exec("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT '';");
+  }
+  if (!existingCols.has('password_salt')) {
+    db.exec("ALTER TABLE users ADD COLUMN password_salt TEXT NOT NULL DEFAULT '';");
+  }
+  if (!existingCols.has('password_hash')) {
+    db.exec("ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT '';");
+  }
+  if (!existingCols.has('favorites_json')) {
+    db.exec("ALTER TABLE users ADD COLUMN favorites_json TEXT NOT NULL DEFAULT '[]';");
+  }
+  if (!existingCols.has('recent_json')) {
+    db.exec("ALTER TABLE users ADD COLUMN recent_json TEXT NOT NULL DEFAULT '[]';");
+  }
+
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique
+    ON users(email COLLATE NOCASE)
+    WHERE email != '';
+  `);
+}
+
+export function getPersistentSecret(db: DatabaseSync, key: string, envOverride?: string): string {
+  if (envOverride && envOverride.trim().length >= 16) {
+    return envOverride.trim();
+  }
+  const existing = getSetting<string>(db, key, '');
+  if (typeof existing === 'string' && existing.length >= 32) {
+    return existing;
+  }
+  const generated = crypto.randomBytes(32).toString('hex');
+  setSetting(db, key, generated);
+  return generated;
 }
 
 export function hashStaffPassword(password: string, salt?: string): { salt: string; hash: string } {

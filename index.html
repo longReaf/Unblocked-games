@@ -47,7 +47,7 @@
         <span>ChickenDuck</span>
       </a>
 
-      <nav class="site-nav" aria-label="Primary Navigation">
+      <nav class="site-nav" id="siteNav" aria-label="Primary Navigation">
         <button type="button" class="nav-link is-active" data-view="all">All Games</button>
         <button type="button" class="nav-link" data-view="recent">Recently Played</button>
         <button type="button" class="nav-link" data-view="favorites">Favorites</button>
@@ -66,17 +66,52 @@
       </nav>
 
       <div class="header-action">
-        <button type="button" class="btn-primary header-auth-btn" id="headerAuthBtn">
-          <img
-            id="headerAvatarImg"
-            class="header-avatar hidden"
-            src="./src/assets/images/image_c5d55eb4.png"
-            alt=""
-            aria-hidden="true"
-            referrerpolicy="no-referrer"
-          />
-          <span id="headerAuthLabel">Sign In</span>
+        <button
+          type="button"
+          class="mobile-nav-toggle"
+          id="mobileNavToggleBtn"
+          aria-label="Toggle navigation menu"
+          aria-expanded="false"
+          aria-controls="siteNav"
+        >
+          <span class="mobile-nav-toggle-bars" aria-hidden="true">☰</span>
+          <span class="mobile-nav-toggle-text">Menu</span>
         </button>
+
+        <div class="header-account-wrap">
+          <button
+            type="button"
+            class="btn-primary header-auth-btn"
+            id="headerAuthBtn"
+            aria-haspopup="menu"
+            aria-expanded="false"
+          >
+            <img
+              id="headerAvatarImg"
+              class="header-avatar hidden"
+              src="./src/assets/images/image_c5d55eb4.png"
+              alt=""
+              aria-hidden="true"
+              referrerpolicy="no-referrer"
+            />
+            <span id="headerAuthLabel">Sign In</span>
+            <span id="headerAuthChevron" class="header-auth-chevron hidden" aria-hidden="true">▾</span>
+          </button>
+
+          <div class="header-account-menu hidden" id="headerAccountMenu" role="menu" aria-label="Account Menu">
+            <div class="header-account-menu-head">
+              <strong id="menuAccountDisplayName">Player</strong>
+              <small id="menuAccountSub">@player</small>
+            </div>
+            <button type="button" class="header-account-menu-item" id="menuProfileBtn" role="menuitem">Profile &amp; Friends</button>
+            <button type="button" class="header-account-menu-item" id="menuMessagesBtn" role="menuitem">Messages</button>
+            <button type="button" class="header-account-menu-item" id="menuRecentBtn" role="menuitem">Recently Played</button>
+            <button type="button" class="header-account-menu-item" id="menuFavoritesBtn" role="menuitem">Favorites</button>
+            <button type="button" class="header-account-menu-item" id="menuChessBtn" role="menuitem">Chess Arena</button>
+            <div class="header-account-menu-sep" aria-hidden="true"></div>
+            <button type="button" class="header-account-menu-item is-danger" id="menuLogoutBtn" role="menuitem">Log Out</button>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -195,42 +230,70 @@
               <button type="button" class="tab-btn" id="heroTabSignup" role="tab" aria-selected="false">Create Account</button>
             </div>
 
-            <form id="heroAuthForm" class="modal-form">
+            <form id="heroAuthForm" class="modal-form" novalidate>
               <div class="form-row">
-                <label for="heroUsernameInput">Username</label>
+                <label for="heroUsernameInput" id="heroUsernameLabel">Username or Email</label>
                 <input
                   id="heroUsernameInput"
                   type="text"
-                  required
-                  minlength="3"
-                  maxlength="24"
+                  maxlength="120"
                   autocomplete="username"
-                  placeholder="e.g. player_one"
+                  placeholder="Username or you@example.com"
+                />
+              </div>
+              <div class="form-row hidden" id="heroEmailRow">
+                <label for="heroEmailInput">Email Address</label>
+                <input
+                  id="heroEmailInput"
+                  type="email"
+                  maxlength="120"
+                  autocomplete="email"
+                  placeholder="you@example.com"
                 />
               </div>
               <div class="form-row">
                 <label for="heroPasswordInput">Password</label>
-                <input
-                  id="heroPasswordInput"
-                  type="password"
-                  required
-                  minlength="4"
-                  maxlength="64"
-                  autocomplete="current-password"
-                  placeholder="At least 4 characters"
-                />
+                <div class="password-field-wrap">
+                  <input
+                    id="heroPasswordInput"
+                    type="password"
+                    maxlength="64"
+                    autocomplete="current-password"
+                    placeholder="Enter your password"
+                  />
+                  <button
+                    type="button"
+                    class="password-toggle-btn"
+                    id="toggleHeroPasswordBtn"
+                    aria-label="Show password"
+                    aria-pressed="false"
+                  >
+                    Show
+                  </button>
+                </div>
               </div>
               <div class="form-row hidden" id="heroConfirmRow">
                 <label for="heroConfirmInput">Confirm Password</label>
-                <input
-                  id="heroConfirmInput"
-                  type="password"
-                  maxlength="64"
-                  autocomplete="new-password"
-                  placeholder="Re-enter your password"
-                />
+                <div class="password-field-wrap">
+                  <input
+                    id="heroConfirmInput"
+                    type="password"
+                    maxlength="64"
+                    autocomplete="new-password"
+                    placeholder="Re-enter your password"
+                  />
+                  <button
+                    type="button"
+                    class="password-toggle-btn"
+                    id="toggleHeroConfirmBtn"
+                    aria-label="Show confirm password"
+                    aria-pressed="false"
+                  >
+                    Show
+                  </button>
+                </div>
               </div>
-              <p class="form-error hidden" id="heroAuthError"></p>
+              <p class="form-error hidden" id="heroAuthError" role="alert"></p>
               <button type="submit" class="btn-primary btn-full" id="heroAuthSubmitBtn">Log In</button>
             </form>
           </div>
@@ -411,42 +474,70 @@
           Enter your username and password to restore your saved game history and favorites.
         </p>
 
-        <form id="authForm" class="modal-form">
+        <form id="authForm" class="modal-form" novalidate>
           <div class="form-row">
-            <label for="authUsernameInput">Username</label>
+            <label for="authUsernameInput" id="authUsernameLabel">Username or Email</label>
             <input
               id="authUsernameInput"
               type="text"
-              required
-              minlength="3"
-              maxlength="24"
+              maxlength="120"
               autocomplete="username"
-              placeholder="e.g. player_one"
+              placeholder="Username or you@example.com"
+            />
+          </div>
+          <div class="form-row hidden" id="authEmailRow">
+            <label for="authEmailInput">Email Address</label>
+            <input
+              id="authEmailInput"
+              type="email"
+              maxlength="120"
+              autocomplete="email"
+              placeholder="you@example.com"
             />
           </div>
           <div class="form-row">
             <label for="authPasswordInput">Password</label>
-            <input
-              id="authPasswordInput"
-              type="password"
-              required
-              minlength="4"
-              maxlength="64"
-              autocomplete="current-password"
-              placeholder="At least 4 characters"
-            />
+            <div class="password-field-wrap">
+              <input
+                id="authPasswordInput"
+                type="password"
+                maxlength="64"
+                autocomplete="current-password"
+                placeholder="Enter your password"
+              />
+              <button
+                type="button"
+                class="password-toggle-btn"
+                id="toggleAuthPasswordBtn"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                Show
+              </button>
+            </div>
           </div>
           <div class="form-row hidden" id="authConfirmRow">
             <label for="authConfirmInput">Confirm Password</label>
-            <input
-              id="authConfirmInput"
-              type="password"
-              maxlength="64"
-              autocomplete="new-password"
-              placeholder="Re-enter your password"
-            />
+            <div class="password-field-wrap">
+              <input
+                id="authConfirmInput"
+                type="password"
+                maxlength="64"
+                autocomplete="new-password"
+                placeholder="Re-enter your password"
+              />
+              <button
+                type="button"
+                class="password-toggle-btn"
+                id="toggleAuthConfirmBtn"
+                aria-label="Show confirm password"
+                aria-pressed="false"
+              >
+                Show
+              </button>
+            </div>
           </div>
-          <p class="form-error hidden" id="authError"></p>
+          <p class="form-error hidden" id="authError" role="alert"></p>
           <div class="modal-actions">
             <button type="button" class="btn-secondary" id="cancelAuthBtn">Cancel</button>
             <button type="submit" class="btn-primary" id="authSubmitBtn">Log In</button>
@@ -702,7 +793,7 @@
             </div>
           </div>
 
-          <form id="profileForm" class="modal-form">
+          <form id="profileForm" class="modal-form" novalidate>
             <div class="form-split">
               <div class="form-row">
                 <label for="profileDisplayNameInput">Display Name</label>
@@ -719,6 +810,16 @@
               </div>
             </div>
             <div class="form-row">
+              <label for="profileEmailInput">Email Address</label>
+              <input
+                id="profileEmailInput"
+                type="email"
+                maxlength="120"
+                autocomplete="email"
+                placeholder="you@example.com"
+              />
+            </div>
+            <div class="form-row">
               <label for="profileBioInput">Bio</label>
               <textarea
                 id="profileBioInput"
@@ -727,7 +828,7 @@
                 placeholder="Tell friends what games you play..."
               ></textarea>
             </div>
-            <p class="form-error hidden" id="profileError"></p>
+            <p class="form-error hidden" id="profileError" role="alert"></p>
             <p class="form-success hidden" id="profileSuccess"></p>
             <div class="modal-actions">
               <button type="button" class="btn-ghost" id="profileLogoutBtn">Log Out</button>

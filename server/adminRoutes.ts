@@ -8,6 +8,7 @@ import {
   dayKeyFor,
   expireTemporaryActions,
   getDb,
+  getPersistentSecret,
   getSetting,
   hashStaffPassword,
   incrementDailyMetric,
@@ -24,15 +25,28 @@ import {
   type StaffPermissions,
   type StaffRank,
 } from './adminDb.ts';
+import {
+  ADMIN_SESSION_COOKIE,
+  buildUserStatusPayload,
+  clearHttpOnlyCookie,
+  isCsrfProtectedRequest,
+  parseCookies,
+  resolveUserFromRequest,
+  sanitizeAvatarValue,
+  setHttpOnlyCookie,
+} from './authRoutes.ts';
 
 // Server-only salted scrypt verifier for the Owner access code (never sent to client).
 const OWNER_CODE_SALT = '0b0caaf71727fe36a5fabb279fea1236';
 const OWNER_CODE_HASH =
   'e0c4aec6ec25ac02c553821fd57ee0010e01c1e9ac2d1a000e3e1d0896c8e029a1ea54647eb7c74712a4465369d3eff29b4a591209aa30d61895794ac4c3b2ba';
 
-const ADMIN_SESSION_SECRET = process.env.ADMIN_SESSION_SECRET || crypto.randomBytes(32).toString('hex');
-const ADMIN_TOKEN_TTL_MS = 4 * 60 * 60 * 1000; // 4 hours
-const revokedAdminTokenIds = new Set<string>();
+const ADMIN_TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
+
+function getAdminSessionSecret(): string {
+  const db = getDb();
+  return getPersistentSecret(db, 'admin_session_secret', process.env.ADMIN_SESSION_SECRET);
+}
 
 interface AdminTokenPayload {
   scope: 'admin';
@@ -52,6 +66,8 @@ interface VerifiedAdminContext {
   permissions: StaffPermissions;
   jti: string;
   expiresAt: number;
+  token: string;
+  viaCookie: boolean;
 }
 
 const loginAttemptsByIp = new Map<string, number[]>();
@@ -87,8 +103,10 @@ function verifyOwnerCode(candidate: string): boolean {
 }
 
 function issueAdminToken(staffId: string, rank: StaffRank, username: string): { token: string; expiresAt: number } {
+  const db = getDb();
   const now = Date.now();
   const expiresAt = now + ADMIN_TOKEN_TTL_MS;
+  const jti = crypto.randomBytes(16).toString('hex');
   const payload: AdminTokenPayload = {
     scope: 'admin',
     staffId,
@@ -96,16 +114,21 @@ function issueAdminToken(staffId: string, rank: StaffRank, username: string): { 
     username,
     iat: now,
     exp: expiresAt,
-    jti: crypto.randomBytes(16).toString('hex'),
+    jti,
   };
+  db.prepare('DELETE FROM admin_sessions WHERE expires_at <= ?').run(now);
+  db.prepare(
+    'INSERT INTO admin_sessions (jti, staff_id, rank, username, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(jti, staffId, rank, username, now, expiresAt);
+
   const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
-  const sigB64 = crypto.createHmac('sha256', ADMIN_SESSION_SECRET).update(payloadB64).digest('base64url');
+  const sigB64 = crypto.createHmac('sha256', getAdminSessionSecret()).update(payloadB64).digest('base64url');
   return { token: `${payloadB64}.${sigB64}`, expiresAt };
 }
 
-function parseAdminToken(authHeader: string | undefined): AdminTokenPayload | null {
-  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
-  const token = authHeader.slice(7).trim();
+function parseRawAdminToken(rawToken: string | undefined): AdminTokenPayload | null {
+  if (!rawToken) return null;
+  const token = rawToken.trim();
   const dotIdx = token.indexOf('.');
   if (dotIdx <= 0) return null;
 
@@ -113,7 +136,7 @@ function parseAdminToken(authHeader: string | undefined): AdminTokenPayload | nu
   const sigB64 = token.slice(dotIdx + 1);
   if (!payloadB64 || !sigB64) return null;
 
-  const expectedSig = crypto.createHmac('sha256', ADMIN_SESSION_SECRET).update(payloadB64).digest('base64url');
+  const expectedSig = crypto.createHmac('sha256', getAdminSessionSecret()).update(payloadB64).digest('base64url');
   const sigBuf = Buffer.from(sigB64, 'utf8');
   const expectedBuf = Buffer.from(expectedSig, 'utf8');
   if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
@@ -128,8 +151,7 @@ function parseAdminToken(authHeader: string | undefined): AdminTokenPayload | nu
       typeof decoded.staffId !== 'string' ||
       typeof decoded.exp !== 'number' ||
       typeof decoded.jti !== 'string' ||
-      decoded.exp <= Date.now() ||
-      revokedAdminTokenIds.has(decoded.jti)
+      decoded.exp <= Date.now()
     ) {
       return null;
     }
@@ -139,11 +161,35 @@ function parseAdminToken(authHeader: string | undefined): AdminTokenPayload | nu
   }
 }
 
-function resolveAdminFromHeader(authHeader: string | undefined): VerifiedAdminContext | null {
-  const payload = parseAdminToken(authHeader);
+function extractAdminTokenFromRequest(req: Request): { rawToken: string; viaCookie: boolean } | null {
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+    const t = authHeader.slice(7).trim();
+    if (t) return { rawToken: t, viaCookie: false };
+  }
+  const cookies = parseCookies(req.headers.cookie);
+  if (cookies[ADMIN_SESSION_COOKIE]) {
+    return { rawToken: cookies[ADMIN_SESSION_COOKIE], viaCookie: true };
+  }
+  return null;
+}
+
+function resolveAdminFromRequest(req: Request): VerifiedAdminContext | null {
+  const extracted = extractAdminTokenFromRequest(req);
+  if (!extracted) return null;
+
+  const payload = parseRawAdminToken(extracted.rawToken);
   if (!payload) return null;
 
   const db = getDb();
+  const activeSession = db
+    .prepare('SELECT jti, expires_at FROM admin_sessions WHERE jti = ? AND expires_at > ? LIMIT 1')
+    .get(payload.jti, Date.now()) as { jti: string; expires_at: number } | undefined;
+
+  if (!activeSession) {
+    return null;
+  }
+
   const staffRow = db
     .prepare(
       'SELECT id, username, display_name, rank, permissions_json, is_active FROM staff_accounts WHERE id = ? LIMIT 1'
@@ -182,14 +228,20 @@ function resolveAdminFromHeader(authHeader: string | undefined): VerifiedAdminCo
     rank: staffRow.rank,
     permissions: resolveEffectivePermissions(staffRow.rank, staffRow.permissions_json, dashCfg),
     jti: payload.jti,
-    expiresAt: payload.exp,
+    expiresAt: activeSession.expires_at,
+    token: extracted.rawToken,
+    viaCookie: extracted.viaCookie,
   };
 }
 
 function requireAdminAuth(req: Request, res: Response, next: NextFunction): void {
-  const ctx = resolveAdminFromHeader(req.headers.authorization);
+  const ctx = resolveAdminFromRequest(req);
   if (!ctx) {
     res.status(401).json({ ok: false, error: 'Staff authentication required or access revoked.' });
+    return;
+  }
+  if (req.method !== 'GET' && req.method !== 'HEAD' && ctx.viaCookie && !isCsrfProtectedRequest(req)) {
+    res.status(403).json({ ok: false, error: 'Security verification failed. Please reload and try again.' });
     return;
   }
   res.locals.admin = ctx;
@@ -285,65 +337,9 @@ export function createAdminRouter(): express.Router {
       removed_reason: string | null;
     }>;
 
-    const username = cleanStr(req.query.username, 32);
-    let userStatus: Record<string, unknown> | null = null;
-
-    if (username) {
-      const u = db
-        .prepare(
-          'SELECT id, username, display_name, role, status, muted_until, suspended_until, warnings_count FROM users WHERE username = ? LIMIT 1'
-        )
-        .get(username) as
-        | {
-            id: string;
-            username: string;
-            display_name: string;
-            role: string;
-            status: string;
-            muted_until: number | null;
-            suspended_until: number | null;
-            warnings_count: number;
-          }
-        | undefined;
-
-      if (u) {
-        const activeBan = db
-          .prepare(
-            'SELECT id, ban_type, reason, moderator_username, created_at, expires_at FROM bans WHERE user_id = ? AND is_active = 1 ORDER BY created_at DESC LIMIT 1'
-          )
-          .get(u.id) as
-          | {
-              id: string;
-              ban_type: string;
-              reason: string;
-              moderator_username: string;
-              created_at: number;
-              expires_at: number | null;
-            }
-          | undefined;
-
-        const latestAppeal = db
-          .prepare(
-            'SELECT id, ban_id, status, review_note, created_at, reviewed_at FROM ban_appeals WHERE user_id = ? ORDER BY created_at DESC LIMIT 1'
-          )
-          .get(u.id) as Record<string, unknown> | undefined;
-
-        userStatus = {
-          id: u.id,
-          username: u.username,
-          displayName: u.display_name,
-          role: u.role,
-          status: u.status,
-          mutedUntil: u.muted_until,
-          suspendedUntil: u.suspended_until,
-          warningsCount: u.warnings_count,
-          activeBan: activeBan || null,
-          latestAppeal: latestAppeal || null,
-        };
-      }
-    }
-
-    const adminCtx = resolveAdminFromHeader(req.headers.authorization);
+    const userCtx = resolveUserFromRequest(req);
+    const userStatus = userCtx ? buildUserStatusPayload(userCtx.user) : null;
+    const adminCtx = resolveAdminFromRequest(req);
 
     res.json({
       ok: true,
@@ -359,82 +355,35 @@ export function createAdminRouter(): express.Router {
   router.post('/site/heartbeat', (req, res) => {
     const db = getDb();
     markIdleUsersOffline();
-    const username = cleanStr(req.body?.username, 32);
-    if (username) {
-      db.prepare('UPDATE users SET last_active_at = ?, is_online = 1 WHERE username = ?').run(Date.now(), username);
+    const userCtx = resolveUserFromRequest(req);
+    if (userCtx && (!userCtx.viaCookie || isCsrfProtectedRequest(req))) {
+      db.prepare('UPDATE users SET last_active_at = ?, is_online = 1 WHERE id = ?').run(
+        Date.now(),
+        userCtx.user.id
+      );
     }
     res.json({ ok: true });
   });
 
   router.post('/site/users/sync', (req, res) => {
+    const userCtx = resolveUserFromRequest(req);
+    if (!userCtx) {
+      res.status(401).json({ ok: false, error: 'Signed-in session required to sync profile.' });
+      return;
+    }
+    if (userCtx.viaCookie && !isCsrfProtectedRequest(req)) {
+      res.status(403).json({ ok: false, error: 'Security verification failed.' });
+      return;
+    }
+
     const db = getDb();
     expireTemporaryActions(db);
 
-    const username = cleanStr(req.body?.username, 32);
-    if (!username || username.length < 3) {
-      res.status(400).json({ ok: false, error: 'Valid username is required.' });
-      return;
-    }
-
-    const displayName = cleanStr(req.body?.displayName, 40) || username;
+    const existing = userCtx.user;
+    const displayName = cleanStr(req.body?.displayName, 40) || existing.display_name || existing.username;
     const bio = cleanStr(req.body?.bio, 160);
-    const avatar = cleanStr(req.body?.avatar, 160000);
-    const mode = req.body?.mode === 'signup' ? 'signup' : 'sync';
+    const avatar = req.body?.avatar !== undefined ? sanitizeAvatarValue(req.body.avatar) : existing.avatar;
     const now = Date.now();
-
-    const existing = db.prepare('SELECT id, role, status, muted_until, suspended_until, warnings_count FROM users WHERE username = ? LIMIT 1').get(
-      username
-    ) as
-      | {
-          id: string;
-          role: string;
-          status: string;
-          muted_until: number | null;
-          suspended_until: number | null;
-          warnings_count: number;
-        }
-      | undefined;
-
-    const settings = getGlobalSettings();
-
-    if (!existing) {
-      if (mode === 'signup' && !settings.registrationOpen) {
-        res.status(403).json({
-          ok: false,
-          error: 'New account registration is currently closed by the server Owner.',
-        });
-        return;
-      }
-
-      const id = createId('USR');
-      const staffMatch = db.prepare('SELECT rank FROM staff_accounts WHERE username = ? AND is_active = 1 LIMIT 1').get(username) as
-        | { rank: StaffRank }
-        | undefined;
-      const initialRole = staffMatch ? staffMatch.rank : 'USER';
-
-      db.prepare(
-        `INSERT INTO users (id, username, display_name, bio, avatar, role, status, last_active_at, created_at, is_online)
-         VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, 1)`
-      ).run(id, username, displayName, bio, avatar, initialRole, now, now);
-
-      incrementDailyMetric(db, 'new_users', 1);
-
-      res.json({
-        ok: true,
-        user: {
-          id,
-          username,
-          displayName,
-          role: initialRole,
-          status: 'ACTIVE',
-          mutedUntil: null,
-          suspendedUntil: null,
-          warningsCount: 0,
-          activeBan: null,
-        },
-      });
-      return;
-    }
 
     db.prepare(
       `UPDATE users
@@ -442,23 +391,10 @@ export function createAdminRouter(): express.Router {
        WHERE id = ?`
     ).run(displayName, bio, avatar, now, existing.id);
 
-    const activeBan = db
-      .prepare('SELECT id, ban_type, reason, moderator_username, created_at, expires_at FROM bans WHERE user_id = ? AND is_active = 1 LIMIT 1')
-      .get(existing.id);
-
+    const updated = db.prepare('SELECT * FROM users WHERE id = ? LIMIT 1').get(existing.id) as unknown as typeof existing;
     res.json({
       ok: true,
-      user: {
-        id: existing.id,
-        username,
-        displayName,
-        role: existing.role,
-        status: existing.status,
-        mutedUntil: existing.muted_until,
-        suspendedUntil: existing.suspended_until,
-        warningsCount: existing.warnings_count,
-        activeBan: activeBan || null,
-      },
+      user: buildUserStatusPayload(updated),
     });
   });
 
@@ -468,14 +404,15 @@ export function createAdminRouter(): express.Router {
 
     const gameId = cleanStr(req.body?.gameId, 64);
     const title = cleanStr(req.body?.title, 80) || gameId;
-    const username = cleanStr(req.body?.username, 32);
+    const userCtx = resolveUserFromRequest(req);
+    const username = userCtx ? userCtx.user.username : '';
 
     if (!gameId) {
       res.status(400).json({ ok: false, error: 'Game ID is required.' });
       return;
     }
 
-    const adminCtx = resolveAdminFromHeader(req.headers.authorization);
+    const adminCtx = resolveAdminFromRequest(req);
     const maintenance = getMaintenance();
     if (maintenance.enabled && !adminCtx) {
       res.status(503).json({ ok: false, error: maintenance.message || 'Server is in maintenance mode.' });
@@ -676,6 +613,7 @@ export function createAdminRouter(): express.Router {
     logStaffActivity(db, ownerRow.username, 'OWNER', 'LOGIN', 'Owner authenticated into Command Center');
 
     const { token, expiresAt } = issueAdminToken(ownerRow.id, 'OWNER', ownerRow.username);
+    setHttpOnlyCookie(req, res, ADMIN_SESSION_COOKIE, token, ADMIN_TOKEN_TTL_MS / 1000);
 
     res.json({
       ok: true,
@@ -758,6 +696,7 @@ export function createAdminRouter(): express.Router {
     const dashConfig = getDashConfig();
     const permissions = resolveEffectivePermissions(staff.rank, staff.permissions_json, dashConfig);
     const { token, expiresAt } = issueAdminToken(staff.id, staff.rank, staff.username);
+    setHttpOnlyCookie(req, res, ADMIN_SESSION_COOKIE, token, ADMIN_TOKEN_TTL_MS / 1000);
 
     res.json({
       ok: true,
@@ -775,13 +714,42 @@ export function createAdminRouter(): express.Router {
   });
 
   router.post('/admin/logout', (req, res) => {
-    const payload = parseAdminToken(req.headers.authorization);
-    if (payload) {
-      revokedAdminTokenIds.add(payload.jti);
+    const adminCtx = resolveAdminFromRequest(req);
+    if (adminCtx) {
       const db = getDb();
-      logStaffActivity(db, payload.username, payload.rank, 'LOGOUT', 'Signed out of Admin Panel');
+      db.prepare('DELETE FROM admin_sessions WHERE jti = ?').run(adminCtx.jti);
+      logStaffActivity(db, adminCtx.username, adminCtx.rank, 'LOGOUT', 'Signed out of Admin Panel');
     }
+    clearHttpOnlyCookie(req, res, ADMIN_SESSION_COOKIE);
     res.json({ ok: true });
+  });
+
+  router.get('/admin/session/status', (req, res) => {
+    const admin = resolveAdminFromRequest(req);
+    if (!admin) {
+      res.json({ ok: true, authenticated: false, session: null });
+      return;
+    }
+    const db = getDb();
+    const minRanks = admin.rank === 'OWNER' ? "'ADMIN','HEAD_ADMIN','OWNER'" : admin.rank === 'HEAD_ADMIN' ? "'ADMIN','HEAD_ADMIN'" : "'ADMIN'";
+    const unreadRow = db
+      .prepare(`SELECT COUNT(*) AS cnt FROM notifications WHERE is_read = 0 AND target_min_rank IN (${minRanks})`)
+      .get() as { cnt: number };
+
+    res.json({
+      ok: true,
+      authenticated: true,
+      token: admin.token,
+      session: {
+        staffId: admin.staffId,
+        username: admin.username,
+        displayName: admin.displayName,
+        rank: admin.rank,
+        permissions: admin.permissions,
+        dashboardConfig: getDashConfig(),
+        unreadNotifications: unreadRow?.cnt || 0,
+      },
+    });
   });
 
   router.get('/admin/session', requireAdminAuth, (_req, res) => {
@@ -887,13 +855,14 @@ export function createAdminRouter(): express.Router {
     const search = cleanStr(req.query.search, 64).toLowerCase();
     const statusFilter = cleanStr(req.query.status, 16).toUpperCase();
 
-    let sql = 'SELECT * FROM users WHERE 1=1';
+    let sql =
+      'SELECT id, username, email, display_name, bio, avatar, role, status, muted_until, suspended_until, warnings_count, games_played, last_active_at, created_at, is_online FROM users WHERE 1=1';
     const params: Array<string> = [];
 
     if (search) {
-      sql += ' AND (LOWER(username) LIKE ? OR LOWER(id) LIKE ? OR LOWER(display_name) LIKE ?)';
+      sql += ' AND (LOWER(username) LIKE ? OR LOWER(id) LIKE ? OR LOWER(display_name) LIKE ? OR LOWER(email) LIKE ?)';
       const pat = `%${search}%`;
-      params.push(pat, pat, pat);
+      params.push(pat, pat, pat, pat);
     }
 
     if (['ACTIVE', 'MUTED', 'SUSPENDED', 'BANNED'].includes(statusFilter)) {
@@ -925,7 +894,11 @@ export function createAdminRouter(): express.Router {
       return;
     }
     const db = getDb();
-    const user = db.prepare('SELECT * FROM users WHERE id = ? LIMIT 1').get(req.params.id);
+    const user = db
+      .prepare(
+        'SELECT id, username, email, display_name, bio, avatar, role, status, muted_until, suspended_until, warnings_count, games_played, last_active_at, created_at, is_online FROM users WHERE id = ? LIMIT 1'
+      )
+      .get(req.params.id);
     if (!user) {
       res.status(404).json({ ok: false, error: 'User not found.' });
       return;

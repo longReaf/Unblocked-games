@@ -7,7 +7,7 @@ const STORAGE_FAVS = 'arcadedeck_favorites';
 const STORAGE_RECENT = 'arcadedeck_recent';
 const STORAGE_CUSTOM = 'arcadedeck_custom_games';
 const STORAGE_ACCOUNTS = 'arcadedeck_accounts';
-const STORAGE_SESSION = 'arcadedeck_session';
+const LEGACY_STORAGE_SESSION = 'arcadedeck_session';
 const STORAGE_REQUESTS = 'arcadedeck_requests';
 const STORAGE_UTILS = 'arcadedeck_utilities';
 
@@ -15,9 +15,32 @@ let discord = null;
 let admin = null;
 let chessArena = null;
 let utilitiesSessionToken = null;
+let authSessionToken = null;
+let profileSyncTimer = null;
 
 function isUtilitiesUnlocked() {
   return typeof utilitiesSessionToken === 'string' && utilitiesSessionToken.length > 0;
+}
+
+function getUserAuthHeaders() {
+  return authSessionToken ? { Authorization: `Bearer ${authSessionToken}` } : {};
+}
+
+async function authFetch(url, options = {}) {
+  const headers = {
+    'X-Requested-With': 'ChickenDuck',
+    ...getUserAuthHeaders(),
+    ...(options.headers || {}),
+  };
+  if (options.body && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
+  return fetch(url, {
+    ...options,
+    credentials: 'same-origin',
+    headers,
+    cache: 'no-store',
+  });
 }
 
 const DEFAULT_TITLE = 'ChickenDuck — Unblocked Browser Games';
@@ -165,7 +188,10 @@ const state = {
 };
 
 const els = {
+  mainShell: document.getElementById('top'),
   brandHome: document.getElementById('brandHome'),
+  siteNav: document.getElementById('siteNav'),
+  mobileNavToggleBtn: document.getElementById('mobileNavToggleBtn'),
   navLinks: Array.from(document.querySelectorAll('.nav-link[data-view]')),
   openChessArenaBtn: document.getElementById('openChessArenaBtn'),
   heroOpenChessBtn: document.getElementById('heroOpenChessBtn'),
@@ -173,7 +199,18 @@ const els = {
   chessArenaSection: document.getElementById('chessArenaSection'),
   openAddModalBtn: document.getElementById('openAddModalBtn'),
   footerAddGameBtn: document.getElementById('footerAddGameBtn'),
+  headerAccountWrap: document.querySelector('.header-account-wrap'),
   headerAuthBtn: document.getElementById('headerAuthBtn'),
+  headerAuthChevron: document.getElementById('headerAuthChevron'),
+  headerAccountMenu: document.getElementById('headerAccountMenu'),
+  menuAccountDisplayName: document.getElementById('menuAccountDisplayName'),
+  menuAccountSub: document.getElementById('menuAccountSub'),
+  menuProfileBtn: document.getElementById('menuProfileBtn'),
+  menuMessagesBtn: document.getElementById('menuMessagesBtn'),
+  menuRecentBtn: document.getElementById('menuRecentBtn'),
+  menuFavoritesBtn: document.getElementById('menuFavoritesBtn'),
+  menuChessBtn: document.getElementById('menuChessBtn'),
+  menuLogoutBtn: document.getElementById('menuLogoutBtn'),
   randomGameBtn: document.getElementById('randomGameBtn'),
   accountHero: document.getElementById('accountHero'),
   heroSignedOutView: document.getElementById('heroSignedOutView'),
@@ -183,10 +220,15 @@ const els = {
   heroTabLogin: document.getElementById('heroTabLogin'),
   heroTabSignup: document.getElementById('heroTabSignup'),
   heroAuthForm: document.getElementById('heroAuthForm'),
+  heroUsernameLabel: document.getElementById('heroUsernameLabel'),
   heroUsernameInput: document.getElementById('heroUsernameInput'),
+  heroEmailRow: document.getElementById('heroEmailRow'),
+  heroEmailInput: document.getElementById('heroEmailInput'),
   heroPasswordInput: document.getElementById('heroPasswordInput'),
+  toggleHeroPasswordBtn: document.getElementById('toggleHeroPasswordBtn'),
   heroConfirmRow: document.getElementById('heroConfirmRow'),
   heroConfirmInput: document.getElementById('heroConfirmInput'),
+  toggleHeroConfirmBtn: document.getElementById('toggleHeroConfirmBtn'),
   heroAuthError: document.getElementById('heroAuthError'),
   heroAuthSubmitBtn: document.getElementById('heroAuthSubmitBtn'),
   accountGreeting: document.getElementById('accountGreeting'),
@@ -242,10 +284,15 @@ const els = {
   closeAuthModalBtn: document.getElementById('closeAuthModalBtn'),
   cancelAuthBtn: document.getElementById('cancelAuthBtn'),
   authForm: document.getElementById('authForm'),
+  authUsernameLabel: document.getElementById('authUsernameLabel'),
   authUsernameInput: document.getElementById('authUsernameInput'),
+  authEmailRow: document.getElementById('authEmailRow'),
+  authEmailInput: document.getElementById('authEmailInput'),
   authPasswordInput: document.getElementById('authPasswordInput'),
+  toggleAuthPasswordBtn: document.getElementById('toggleAuthPasswordBtn'),
   authConfirmRow: document.getElementById('authConfirmRow'),
   authConfirmInput: document.getElementById('authConfirmInput'),
+  toggleAuthConfirmBtn: document.getElementById('toggleAuthConfirmBtn'),
   authError: document.getElementById('authError'),
   authSubmitBtn: document.getElementById('authSubmitBtn'),
   addModal: document.getElementById('addModal'),
@@ -334,6 +381,7 @@ const els = {
   profileForm: document.getElementById('profileForm'),
   profileDisplayNameInput: document.getElementById('profileDisplayNameInput'),
   profileUsernameReadonly: document.getElementById('profileUsernameReadonly'),
+  profileEmailInput: document.getElementById('profileEmailInput'),
   profileBioInput: document.getElementById('profileBioInput'),
   profileError: document.getElementById('profileError'),
   profileSuccess: document.getElementById('profileSuccess'),
@@ -401,40 +449,25 @@ function saveJson(key, value) {
   }
 }
 
-async function hashPassword(password, salt) {
-  const input = `${salt}:${password}`;
-  if (window.crypto && window.crypto.subtle) {
-    const bytes = new TextEncoder().encode(input);
-    const digest = await window.crypto.subtle.digest('SHA-256', bytes);
-    return Array.from(new Uint8Array(digest))
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
-  }
-  let hash = 2166136261;
-  for (let i = 0; i < input.length; i++) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0).toString(16);
-}
-
-function createSalt() {
-  if (window.crypto && window.crypto.getRandomValues) {
-    const arr = new Uint8Array(12);
-    window.crypto.getRandomValues(arr);
-    return Array.from(arr)
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
-  }
-  return Math.random().toString(36).slice(2) + Date.now().toString(36);
+function stripSensitiveAccountFields(acc) {
+  if (!acc || typeof acc !== 'object') return null;
+  const { salt: _s, passwordHash: _h, ...clean } = acc;
+  return clean;
 }
 
 function getAccounts() {
-  return readJson(STORAGE_ACCOUNTS, {});
+  const raw = readJson(STORAGE_ACCOUNTS, {});
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  return raw;
 }
 
 function saveAccounts(accounts) {
-  saveJson(STORAGE_ACCOUNTS, accounts);
+  const cleaned = {};
+  for (const [k, v] of Object.entries(accounts || {})) {
+    const clean = stripSensitiveAccountFields(v);
+    if (clean) cleaned[k] = clean;
+  }
+  saveJson(STORAGE_ACCOUNTS, cleaned);
 }
 
 function getDefaultAvatar(account) {
@@ -446,23 +479,80 @@ function getDefaultAvatar(account) {
 
 function ensureAccountShape(account, fallbackUsername = '') {
   if (!account || typeof account !== 'object') return null;
-  const username = account.username || fallbackUsername;
+  const clean = stripSensitiveAccountFields(account);
+  const username = clean.username || fallbackUsername;
   return {
-    ...account,
+    ...clean,
     username,
-    displayName: typeof account.displayName === 'string' && account.displayName.trim() ? account.displayName.trim() : username,
-    bio: typeof account.bio === 'string' ? account.bio : '',
-    avatar: typeof account.avatar === 'string' && account.avatar ? account.avatar : DEFAULT_FAVICON,
-    recent: Array.isArray(account.recent) ? account.recent : [],
-    favorites: Array.isArray(account.favorites) ? account.favorites : [],
-    friends: Array.isArray(account.friends) ? Array.from(new Set(account.friends)) : [],
-    friendRequestsIncoming: Array.isArray(account.friendRequestsIncoming)
-      ? Array.from(new Set(account.friendRequestsIncoming))
+    email: typeof clean.email === 'string' ? clean.email : '',
+    displayName: typeof clean.displayName === 'string' && clean.displayName.trim() ? clean.displayName.trim() : username,
+    bio: typeof clean.bio === 'string' ? clean.bio : '',
+    avatar: typeof clean.avatar === 'string' && clean.avatar ? clean.avatar : DEFAULT_FAVICON,
+    recent: Array.isArray(clean.recent) ? clean.recent : [],
+    favorites: Array.isArray(clean.favorites) ? clean.favorites : [],
+    friends: Array.isArray(clean.friends) ? Array.from(new Set(clean.friends)) : [],
+    friendRequestsIncoming: Array.isArray(clean.friendRequestsIncoming)
+      ? Array.from(new Set(clean.friendRequestsIncoming))
       : [],
-    friendRequestsOutgoing: Array.isArray(account.friendRequestsOutgoing)
-      ? Array.from(new Set(account.friendRequestsOutgoing))
+    friendRequestsOutgoing: Array.isArray(clean.friendRequestsOutgoing)
+      ? Array.from(new Set(clean.friendRequestsOutgoing))
       : [],
   };
+}
+
+function mergeServerAccount(serverUser, { overwriteLists = true } = {}) {
+  if (!serverUser || !serverUser.username) return null;
+  const accounts = getAccounts();
+  const key = serverUser.username.toLowerCase();
+  const existing = ensureAccountShape(accounts[key], serverUser.username) || ensureAccountShape({ username: serverUser.username }, serverUser.username);
+  const merged = {
+    ...existing,
+    username: serverUser.username,
+    email: typeof serverUser.email === 'string' ? serverUser.email : existing.email,
+    displayName: typeof serverUser.displayName === 'string' && serverUser.displayName.trim() ? serverUser.displayName.trim() : existing.displayName,
+    bio: typeof serverUser.bio === 'string' ? serverUser.bio : existing.bio,
+    avatar: typeof serverUser.avatar === 'string' && serverUser.avatar ? serverUser.avatar : existing.avatar,
+    favorites: overwriteLists && Array.isArray(serverUser.favorites) ? serverUser.favorites : existing.favorites,
+    recent: overwriteLists && Array.isArray(serverUser.recent) ? serverUser.recent : existing.recent,
+    gamesPlayed: typeof serverUser.gamesPlayed === 'number' ? serverUser.gamesPlayed : existing.gamesPlayed,
+    isOnline: typeof serverUser.isOnline === 'boolean' ? serverUser.isOnline : existing.isOnline,
+    lastActiveAt: typeof serverUser.lastActiveAt === 'number' ? serverUser.lastActiveAt : existing.lastActiveAt,
+  };
+  accounts[key] = merged;
+  saveAccounts(accounts);
+  return merged;
+}
+
+function sanitizeLegacyAccountsStorage() {
+  try {
+    localStorage.removeItem(LEGACY_STORAGE_SESSION);
+  } catch {
+    // Ignore storage errors
+  }
+  const accounts = getAccounts();
+  let changed = false;
+  for (const val of Object.values(accounts)) {
+    if (val && (Object.prototype.hasOwnProperty.call(val, 'salt') || Object.prototype.hasOwnProperty.call(val, 'passwordHash'))) {
+      changed = true;
+      break;
+    }
+  }
+  if (changed) saveAccounts(accounts);
+}
+
+async function fetchDirectoryPlayers() {
+  if (!state.currentUser) return;
+  try {
+    const res = await authFetch('/api/auth/players');
+    if (!res.ok) return;
+    const data = await res.json().catch(() => ({}));
+    if (!Array.isArray(data.players)) return;
+    for (const p of data.players) {
+      mergeServerAccount(p, { overwriteLists: false });
+    }
+  } catch {
+    // Ignore network failures
+  }
 }
 
 function getCurrentAccount() {
@@ -485,6 +575,21 @@ function loadUserData() {
   state.recent = readJson(STORAGE_RECENT, []);
 }
 
+function scheduleServerProfileDataSync() {
+  if (!state.currentUser) return;
+  window.clearTimeout(profileSyncTimer);
+  profileSyncTimer = window.setTimeout(() => {
+    if (!state.currentUser) return;
+    authFetch('/api/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify({
+        favorites: Array.from(state.favorites),
+        recent: state.recent,
+      }),
+    }).catch(() => {});
+  }, 350);
+}
+
 function persistUserData() {
   const favList = Array.from(state.favorites);
   if (state.currentUser) {
@@ -497,6 +602,7 @@ function persistUserData() {
       accounts[key] = shaped;
       saveAccounts(accounts);
     }
+    scheduleServerProfileDataSync();
   } else {
     saveJson(STORAGE_FAVS, favList);
     saveJson(STORAGE_RECENT, state.recent);
@@ -512,6 +618,11 @@ function syncAccountUI() {
     els.headerAuthLabel.textContent = label;
     els.headerAvatarImg.src = avatarSrc;
     els.headerAvatarImg.classList.remove('hidden');
+    els.headerAuthChevron?.classList.remove('hidden');
+    if (els.menuAccountDisplayName) els.menuAccountDisplayName.textContent = label;
+    if (els.menuAccountSub) {
+      els.menuAccountSub.textContent = account.email ? `@${account.username} · ${account.email}` : `@${account.username}`;
+    }
 
     els.heroSignedOutView.classList.add('hidden');
     els.heroSignedInView.classList.remove('hidden');
@@ -537,6 +648,8 @@ function syncAccountUI() {
   } else {
     els.headerAuthLabel.textContent = 'Sign In';
     els.headerAvatarImg.classList.add('hidden');
+    els.headerAuthChevron?.classList.add('hidden');
+    toggleHeaderAccountMenu(false);
     els.heroSignedInView.classList.add('hidden');
     els.heroSignedOutView.classList.remove('hidden');
   }
@@ -1341,6 +1454,7 @@ async function launchGame(gameId) {
   els.featuredSection?.classList.add('hidden');
   els.curatedLanesSection?.classList.add('hidden');
   els.categoriesHubSection?.classList.add('hidden');
+  els.mainShell?.classList.add('is-player-active');
   els.playerStage.classList.remove('hidden');
   observeReveals(els.playerStage);
   els.playerStage.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1354,6 +1468,7 @@ function closePlayer() {
   els.playerStage.classList.remove('is-expanded');
   els.fullscreenBtn.textContent = 'Fullscreen';
   els.playerStage.classList.add('hidden');
+  els.mainShell?.classList.remove('is-player-active');
   els.iframeContainer.innerHTML = '';
   els.accountHero.classList.remove('hidden');
   els.featuredSection?.classList.remove('hidden');
@@ -1361,12 +1476,33 @@ function closePlayer() {
   els.categoriesHubSection?.classList.remove('hidden');
 }
 
+function toggleMobileNav(forceState) {
+  if (!els.siteNav || !els.mobileNavToggleBtn) return;
+  const next = typeof forceState === 'boolean' ? forceState : !els.siteNav.classList.contains('is-mobile-open');
+  els.siteNav.classList.toggle('is-mobile-open', next);
+  els.mobileNavToggleBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
+  if (next) toggleHeaderAccountMenu(false);
+}
+
+function toggleHeaderAccountMenu(forceState) {
+  if (!els.headerAccountMenu || !els.headerAuthBtn) return;
+  const isOpen = !els.headerAccountMenu.classList.contains('hidden');
+  const next = typeof forceState === 'boolean' ? forceState : !isOpen;
+  if (next && !state.currentUser) return;
+  els.headerAccountMenu.classList.toggle('hidden', !next);
+  els.headerAuthBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
+  if (next) toggleMobileNav(false);
+}
+
 function openChessArenaView(opts = {}) {
+  toggleMobileNav(false);
+  toggleHeaderAccountMenu(false);
   if (state.activeGameId) {
     closePlayer();
   }
   els.navLinks.forEach((btn) => btn.classList.remove('is-active'));
   els.openChessArenaBtn?.classList.add('is-active');
+  els.mainShell?.classList.add('is-chess-active');
   els.accountHero?.classList.add('hidden');
   els.featuredSection?.classList.add('hidden');
   els.curatedLanesSection?.classList.add('hidden');
@@ -1380,6 +1516,7 @@ function closeChessArenaView() {
   if (!chessArena?.isOpen?.()) return;
   chessArena.close();
   els.openChessArenaBtn?.classList.remove('is-active');
+  els.mainShell?.classList.remove('is-chess-active');
   els.accountHero?.classList.remove('hidden');
   els.featuredSection?.classList.remove('hidden');
   els.curatedLanesSection?.classList.remove('hidden');
@@ -1388,6 +1525,8 @@ function closeChessArenaView() {
 }
 
 function setActiveView(view, opts = {}) {
+  toggleMobileNav(false);
+  toggleHeaderAccountMenu(false);
   closeChessArenaView();
   state.activeView = view;
   state.activeCategory = 'All';
@@ -1422,6 +1561,14 @@ function setActiveCategory(category) {
   renderGamesGrid();
 }
 
+function resetPasswordInputVisibility(inputEl, toggleBtn) {
+  if (inputEl) inputEl.type = 'password';
+  if (toggleBtn) {
+    toggleBtn.textContent = 'Show';
+    toggleBtn.setAttribute('aria-pressed', 'false');
+  }
+}
+
 function setAuthMode(mode) {
   state.authMode = mode;
   const isSignup = mode === 'signup';
@@ -1432,13 +1579,18 @@ function setAuthMode(mode) {
   els.authTabSignup.setAttribute('aria-selected', isSignup ? 'true' : 'false');
   els.authModalTitle.textContent = isSignup ? 'Create an Account' : 'Log In to Your Account';
   els.authModalIntro.textContent = isSignup
-    ? 'Create a local account to save your game history and favorites.'
-    : 'Enter your username and password to restore your saved game history and favorites.';
+    ? 'Create your account with a unique username, email, and password.'
+    : 'Enter your username or email and password to restore your saved profile.';
+  if (els.authUsernameLabel) els.authUsernameLabel.textContent = isSignup ? 'Username' : 'Username or Email';
+  els.authUsernameInput.placeholder = isSignup ? 'e.g. player_one (3-24 chars)' : 'Username or you@example.com';
+  els.authEmailRow?.classList.toggle('hidden', !isSignup);
   els.authConfirmRow.classList.toggle('hidden', !isSignup);
-  els.authConfirmInput.required = isSignup;
   els.authPasswordInput.setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
+  els.authPasswordInput.placeholder = isSignup ? 'At least 6 characters' : 'Enter your password';
   els.authSubmitBtn.textContent = isSignup ? 'Create Account' : 'Log In';
   els.authError.classList.add('hidden');
+  resetPasswordInputVisibility(els.authPasswordInput, els.toggleAuthPasswordBtn);
+  resetPasswordInputVisibility(els.authConfirmInput, els.toggleAuthConfirmBtn);
 
   els.heroTabLogin.classList.toggle('is-active', !isSignup);
   els.heroTabLogin.setAttribute('aria-selected', !isSignup ? 'true' : 'false');
@@ -1446,107 +1598,138 @@ function setAuthMode(mode) {
   els.heroTabSignup.setAttribute('aria-selected', isSignup ? 'true' : 'false');
   els.heroAuthTitle.textContent = isSignup ? 'Create an Account' : 'Log In to Your Account';
   els.heroAuthSubtitle.textContent = isSignup
-    ? 'Create a username and password to start saving history.'
-    : 'Enter your username and password to load your saved history.';
+    ? 'Register with a username, email, and password to save your profile.'
+    : 'Sign in with your username or email to load your saved profile.';
+  if (els.heroUsernameLabel) els.heroUsernameLabel.textContent = isSignup ? 'Username' : 'Username or Email';
+  els.heroUsernameInput.placeholder = isSignup ? 'e.g. player_one (3-24 chars)' : 'Username or you@example.com';
+  els.heroEmailRow?.classList.toggle('hidden', !isSignup);
   els.heroConfirmRow.classList.toggle('hidden', !isSignup);
-  els.heroConfirmInput.required = isSignup;
   els.heroPasswordInput.setAttribute('autocomplete', isSignup ? 'new-password' : 'current-password');
+  els.heroPasswordInput.placeholder = isSignup ? 'At least 6 characters' : 'Enter your password';
   els.heroAuthSubmitBtn.textContent = isSignup ? 'Create Account' : 'Log In';
   els.heroAuthError.classList.add('hidden');
+  resetPasswordInputVisibility(els.heroPasswordInput, els.toggleHeroPasswordBtn);
+  resetPasswordInputVisibility(els.heroConfirmInput, els.toggleHeroConfirmBtn);
 }
 
-async function processAuthSubmission(usernameInput, passwordInput, confirmInput, errorEl, onSuccess) {
-  const rawUsername = usernameInput.value.trim();
-  const usernameKey = rawUsername.toLowerCase();
+const USERNAME_RE = /^[a-zA-Z0-9_-]{3,24}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+async function processAuthSubmission({
+  usernameInput,
+  emailInput,
+  passwordInput,
+  confirmInput,
+  submitBtn,
+  errorEl,
+  onSuccess,
+}) {
+  errorEl.classList.add('hidden');
+  const rawIdentifier = usernameInput.value.trim();
   const password = passwordInput.value;
+  const isSignup = state.authMode === 'signup';
 
-  if (!/^[a-zA-Z0-9_-]{3,24}$/.test(rawUsername)) {
-    errorEl.textContent = 'Username must be 3-24 characters (letters, numbers, _ or -).';
-    errorEl.classList.remove('hidden');
-    return;
-  }
-
-  if (password.length < 4) {
-    errorEl.textContent = 'Password must be at least 4 characters.';
-    errorEl.classList.remove('hidden');
-    return;
-  }
-
-  const accounts = getAccounts();
-
-  if (state.authMode === 'signup') {
+  if (isSignup) {
+    if (!USERNAME_RE.test(rawIdentifier)) {
+      errorEl.textContent = 'Username must be 3-24 characters using letters, numbers, _ or -.';
+      errorEl.classList.remove('hidden');
+      usernameInput.focus();
+      return;
+    }
+    const email = (emailInput?.value || '').trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) {
+      errorEl.textContent = 'Please enter a valid email address (for example: player@example.com).';
+      errorEl.classList.remove('hidden');
+      emailInput?.focus();
+      return;
+    }
+    if (password.length < 6) {
+      errorEl.textContent = 'Password must be at least 6 characters long.';
+      errorEl.classList.remove('hidden');
+      passwordInput.focus();
+      return;
+    }
+    if (password.length > 128) {
+      errorEl.textContent = 'Password cannot exceed 128 characters.';
+      errorEl.classList.remove('hidden');
+      passwordInput.focus();
+      return;
+    }
     if (password !== confirmInput.value) {
-      errorEl.textContent = 'Passwords do not match.';
+      errorEl.textContent = 'Passwords do not match. Please re-enter the same password.';
       errorEl.classList.remove('hidden');
+      confirmInput.focus();
       return;
     }
-    if (accounts[usernameKey]) {
-      errorEl.textContent = 'That username already exists. Switch to Log In instead.';
+  } else {
+    if (!rawIdentifier) {
+      errorEl.textContent = 'Please enter your username or email address.';
+      errorEl.classList.remove('hidden');
+      usernameInput.focus();
+      return;
+    }
+    if (!password) {
+      errorEl.textContent = 'Please enter your password.';
+      errorEl.classList.remove('hidden');
+      passwordInput.focus();
+      return;
+    }
+  }
+
+  const prevLabel = submitBtn.textContent;
+  submitBtn.disabled = true;
+  submitBtn.textContent = isSignup ? 'Creating account...' : 'Signing in...';
+
+  try {
+    const endpoint = isSignup ? '/api/auth/signup' : '/api/auth/login';
+    const payload = isSignup
+      ? {
+          username: rawIdentifier,
+          email: (emailInput?.value || '').trim(),
+          password,
+          confirmPassword: confirmInput.value,
+          favorites: Array.from(state.favorites),
+          recent: [...state.recent],
+        }
+      : {
+          identifier: rawIdentifier,
+          password,
+        };
+
+    const res = await authFetch(endpoint, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.ok || !data?.user?.username) {
+      errorEl.textContent = data?.error || (isSignup ? 'Unable to create account.' : 'Invalid username, email, or password.');
       errorEl.classList.remove('hidden');
       return;
     }
 
-    const salt = createSalt();
-    const passwordHash = await hashPassword(password, salt);
-    accounts[usernameKey] = {
-      username: rawUsername,
-      displayName: rawUsername,
-      bio: '',
-      avatar: DEFAULT_FAVICON,
-      salt,
-      passwordHash,
-      recent: [...state.recent],
-      favorites: Array.from(state.favorites),
-      friends: [],
-      friendRequestsIncoming: [],
-      friendRequestsOutgoing: [],
-    };
-    saveAccounts(accounts);
-    state.currentUser = rawUsername;
-    localStorage.setItem(STORAGE_SESSION, rawUsername);
-    const syncOk = await syncCurrentAccountWithServer('signup', errorEl);
-    if (!syncOk) {
-      delete accounts[usernameKey];
-      saveAccounts(accounts);
-      state.currentUser = null;
-      localStorage.removeItem(STORAGE_SESSION);
-      return;
-    }
+    authSessionToken = typeof data.token === 'string' ? data.token : null;
+    state.currentUser = data.user.username;
+    state.siteState.userStatus = data.userStatus || null;
+    mergeServerAccount(data.user, { overwriteLists: true });
     loadUserData();
     onSuccess();
     syncFavoriteActiveButton();
     renderGamesGrid();
     chessArena?.onAuthChanged?.();
+    await fetchDirectoryPlayers();
     await refreshSiteState(false);
-    return;
-  }
-
-  const existing = accounts[usernameKey];
-  if (!existing) {
-    errorEl.textContent = 'No account found with that username.';
+  } catch {
+    errorEl.textContent = 'Unable to reach the authentication server. Please try again.';
     errorEl.classList.remove('hidden');
-    return;
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = prevLabel;
   }
-
-  const candidateHash = await hashPassword(password, existing.salt);
-  if (candidateHash !== existing.passwordHash) {
-    errorEl.textContent = 'Incorrect password. Please try again.';
-    errorEl.classList.remove('hidden');
-    return;
-  }
-
-  state.currentUser = existing.username;
-  localStorage.setItem(STORAGE_SESSION, existing.username);
-  await syncCurrentAccountWithServer('sync');
-  loadUserData();
-  onSuccess();
-  syncFavoriteActiveButton();
-  renderGamesGrid();
-  chessArena?.onAuthChanged?.();
-  await refreshSiteState(false);
 }
 
 function openAuthModal(mode = 'login', customIntro = null) {
+  toggleMobileNav(false);
+  toggleHeaderAccountMenu(false);
   setAuthMode(mode);
   if (customIntro) {
     els.authModalIntro.textContent = customIntro;
@@ -1559,18 +1742,34 @@ function closeAuthModal() {
   els.authModal.classList.add('hidden');
   els.authForm.reset();
   els.authError.classList.add('hidden');
+  resetPasswordInputVisibility(els.authPasswordInput, els.toggleAuthPasswordBtn);
+  resetPasswordInputVisibility(els.authConfirmInput, els.toggleAuthConfirmBtn);
 }
 
-function logoutAccount() {
+async function logoutAccount() {
+  toggleMobileNav(false);
+  toggleHeaderAccountMenu(false);
+  try {
+    await authFetch('/api/auth/logout', { method: 'POST', body: JSON.stringify({}) });
+  } catch {
+    // Ignore network error during sign out
+  }
+  authSessionToken = null;
   state.currentUser = null;
   state.siteState.userStatus = null;
-  localStorage.removeItem(STORAGE_SESSION);
+  try {
+    localStorage.removeItem(LEGACY_STORAGE_SESSION);
+  } catch {
+    // Ignore storage errors
+  }
   closeProfileModal();
+  discord?.closeWorkspace?.();
   loadUserData();
   syncFavoriteActiveButton();
   renderGamesGrid();
   renderSiteRestrictions();
   chessArena?.onAuthChanged?.();
+  await refreshSiteState(false);
 }
 
 function getAvatarPresetOptions(username) {
@@ -1604,13 +1803,14 @@ function renderAvatarPresets(currentAvatar, username) {
   }
 }
 
-function updateUserAvatar(avatarDataUrl) {
+async function updateUserAvatar(avatarDataUrl) {
   if (!state.currentUser) return;
   const accounts = getAccounts();
   const key = state.currentUser.toLowerCase();
   const account = ensureAccountShape(accounts[key], state.currentUser);
   if (!account) return;
-  account.avatar = avatarDataUrl || DEFAULT_FAVICON;
+  const nextAvatar = avatarDataUrl || DEFAULT_FAVICON;
+  account.avatar = nextAvatar;
   accounts[key] = account;
   saveAccounts(accounts);
   els.profileAvatarPreview.src = account.avatar;
@@ -1620,6 +1820,19 @@ function updateUserAvatar(avatarDataUrl) {
   els.profileError.classList.add('hidden');
   els.profileSuccess.textContent = 'Profile picture updated.';
   els.profileSuccess.classList.remove('hidden');
+
+  try {
+    const res = await authFetch('/api/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify({ avatar: nextAvatar }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data?.user) {
+      mergeServerAccount(data.user, { overwriteLists: false });
+    }
+  } catch {
+    // Keep local update if offline
+  }
 }
 
 function compressAvatarImage(file) {
@@ -1667,6 +1880,9 @@ function setProfileTab(tab) {
   els.friendsTabPanel.classList.toggle('hidden', !isFriends);
   if (isFriends) {
     renderFriendsPanel();
+    fetchDirectoryPlayers().then(() => {
+      if (!els.profileModal.classList.contains('hidden')) renderFriendsPanel();
+    });
   }
 }
 
@@ -2027,6 +2243,7 @@ function openProfileModal(defaultTab = 'profile') {
   els.profileAvatarPreview.src = getDefaultAvatar(account);
   els.profileDisplayNameInput.value = account.displayName || account.username;
   els.profileUsernameReadonly.value = `@${account.username}`;
+  if (els.profileEmailInput) els.profileEmailInput.value = account.email || '';
   els.profileBioInput.value = account.bio || '';
   renderAvatarPresets(getDefaultAvatar(account), account.username);
   renderFriendsPanel();
@@ -2705,11 +2922,57 @@ async function downloadSingleFileHtml() {
   }
 }
 
+function bindPasswordToggle(btn, input) {
+  btn?.addEventListener('click', () => {
+    if (!input) return;
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.textContent = show ? 'Hide' : 'Show';
+    btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+  });
+}
+
 function bindEvents() {
   els.brandHome.addEventListener('click', (e) => {
     e.preventDefault();
     setActiveView('all', { resetSearch: true });
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  els.mobileNavToggleBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleMobileNav();
+  });
+
+  els.siteNav?.querySelectorAll('a, button').forEach((item) => {
+    if (!item.dataset.view) {
+      item.addEventListener('click', () => toggleMobileNav(false));
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 1120) {
+      toggleMobileNav(false);
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    const target = e.target;
+    if (!(target instanceof Node)) return;
+    if (
+      els.headerAccountMenu &&
+      !els.headerAccountMenu.classList.contains('hidden') &&
+      !els.headerAccountWrap?.contains(target)
+    ) {
+      toggleHeaderAccountMenu(false);
+    }
+    if (
+      els.siteNav?.classList.contains('is-mobile-open') &&
+      !els.siteNav.contains(target) &&
+      !els.mobileNavToggleBtn?.contains(target)
+    ) {
+      toggleMobileNav(false);
+    }
   });
 
   els.heroPlayFeaturedBtn?.addEventListener('click', () => {
@@ -2768,16 +3031,27 @@ function bindEvents() {
     launchGame(pick.id);
   });
 
-  els.headerAuthBtn.addEventListener('click', () => {
+  els.headerAuthBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
     if (state.currentUser) {
-      openProfileModal('profile');
-    } else if (state.activeGameId) {
-      openAuthModal('login');
+      toggleHeaderAccountMenu();
     } else {
-      els.accountHero.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      els.heroUsernameInput.focus();
+      openAuthModal('login');
     }
   });
+
+  els.menuProfileBtn?.addEventListener('click', () => {
+    toggleHeaderAccountMenu(false);
+    openProfileModal('profile');
+  });
+  els.menuMessagesBtn?.addEventListener('click', () => {
+    toggleHeaderAccountMenu(false);
+    discord?.openWorkspace();
+  });
+  els.menuRecentBtn?.addEventListener('click', () => setActiveView('recent', { scroll: true }));
+  els.menuFavoritesBtn?.addEventListener('click', () => setActiveView('favorites', { scroll: true }));
+  els.menuChessBtn?.addEventListener('click', () => openChessArenaView({ tab: 'hub' }));
+  els.menuLogoutBtn?.addEventListener('click', () => logoutAccount());
 
   els.openProfileModalBtn.addEventListener('click', () => openProfileModal('profile'));
   els.closeProfileModalBtn.addEventListener('click', closeProfileModal);
@@ -2801,7 +3075,7 @@ function bindEvents() {
     }
     try {
       const compressed = await compressAvatarImage(file);
-      updateUserAvatar(compressed);
+      await updateUserAvatar(compressed);
     } catch {
       els.profileError.textContent = 'Could not read that image file. Try another picture.';
       els.profileError.classList.remove('hidden');
@@ -2814,33 +3088,65 @@ function bindEvents() {
     updateUserAvatar(DEFAULT_FAVICON);
   });
 
-  els.profileForm.addEventListener('submit', (e) => {
+  els.profileForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     els.profileError.classList.add('hidden');
     els.profileSuccess.classList.add('hidden');
     if (!state.currentUser) return;
 
     const displayName = els.profileDisplayNameInput.value.trim();
+    const email = (els.profileEmailInput?.value || '').trim().toLowerCase();
     const bio = els.profileBioInput.value.trim();
     if (displayName.length > 30) {
       els.profileError.textContent = 'Display name must be 30 characters or fewer.';
       els.profileError.classList.remove('hidden');
       return;
     }
+    if (email && !EMAIL_RE.test(email)) {
+      els.profileError.textContent = 'Please enter a valid email address.';
+      els.profileError.classList.remove('hidden');
+      return;
+    }
 
-    const accounts = getAccounts();
-    const key = state.currentUser.toLowerCase();
-    const account = ensureAccountShape(accounts[key], state.currentUser);
-    if (!account) return;
+    const submitBtn = els.profileForm.querySelector('button[type="submit"]');
+    const prevLabel = submitBtn?.textContent || 'Save Profile';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving...';
+    }
 
-    account.displayName = displayName || account.username;
-    account.bio = bio;
-    accounts[key] = account;
-    saveAccounts(accounts);
-    syncAccountUI();
-    discord?.refreshIfOpen?.();
-    els.profileSuccess.textContent = 'Profile saved.';
-    els.profileSuccess.classList.remove('hidden');
+    try {
+      const res = await authFetch('/api/auth/profile', {
+        method: 'PUT',
+        body: JSON.stringify({
+          displayName: displayName || state.currentUser,
+          email: email || undefined,
+          bio,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) {
+        els.profileError.textContent = data.error || 'Unable to save profile changes.';
+        els.profileError.classList.remove('hidden');
+        return;
+      }
+
+      if (data.user) {
+        mergeServerAccount(data.user, { overwriteLists: false });
+      }
+      syncAccountUI();
+      discord?.refreshIfOpen?.();
+      els.profileSuccess.textContent = 'Profile saved.';
+      els.profileSuccess.classList.remove('hidden');
+    } catch {
+      els.profileError.textContent = 'Network error while saving profile. Please try again.';
+      els.profileError.classList.remove('hidden');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = prevLabel;
+      }
+    }
   });
 
   els.addFriendForm.addEventListener('submit', (e) => {
@@ -2848,20 +3154,27 @@ function bindEvents() {
     sendFriendRequest(els.friendUsernameInput.value);
   });
 
+  bindPasswordToggle(els.toggleHeroPasswordBtn, els.heroPasswordInput);
+  bindPasswordToggle(els.toggleHeroConfirmBtn, els.heroConfirmInput);
+  bindPasswordToggle(els.toggleAuthPasswordBtn, els.authPasswordInput);
+  bindPasswordToggle(els.toggleAuthConfirmBtn, els.authConfirmInput);
+
   els.heroTabLogin.addEventListener('click', () => setAuthMode('login'));
   els.heroTabSignup.addEventListener('click', () => setAuthMode('signup'));
   els.heroAuthForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    processAuthSubmission(
-      els.heroUsernameInput,
-      els.heroPasswordInput,
-      els.heroConfirmInput,
-      els.heroAuthError,
-      () => {
+    processAuthSubmission({
+      usernameInput: els.heroUsernameInput,
+      emailInput: els.heroEmailInput,
+      passwordInput: els.heroPasswordInput,
+      confirmInput: els.heroConfirmInput,
+      submitBtn: els.heroAuthSubmitBtn,
+      errorEl: els.heroAuthError,
+      onSuccess: () => {
         els.heroAuthForm.reset();
         els.heroAuthError.classList.add('hidden');
-      }
-    );
+      },
+    });
   });
 
   els.viewHistoryBtn.addEventListener('click', () => setActiveView('recent', { scroll: true }));
@@ -2878,13 +3191,15 @@ function bindEvents() {
 
   els.authForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    processAuthSubmission(
-      els.authUsernameInput,
-      els.authPasswordInput,
-      els.authConfirmInput,
-      els.authError,
-      closeAuthModal
-    );
+    processAuthSubmission({
+      usernameInput: els.authUsernameInput,
+      emailInput: els.authEmailInput,
+      passwordInput: els.authPasswordInput,
+      confirmInput: els.authConfirmInput,
+      submitBtn: els.authSubmitBtn,
+      errorEl: els.authError,
+      onSuccess: closeAuthModal,
+    });
   });
 
   els.backToLibraryBtn.addEventListener('click', closePlayer);
@@ -3151,6 +3466,14 @@ function bindEvents() {
     }
 
     if (e.key === 'Escape') {
+      if (els.headerAccountMenu && !els.headerAccountMenu.classList.contains('hidden')) {
+        toggleHeaderAccountMenu(false);
+        return;
+      }
+      if (els.siteNav?.classList.contains('is-mobile-open')) {
+        toggleMobileNav(false);
+        return;
+      }
       if (admin?.handleEscape()) return;
       if (state.isPanicOpen) togglePanicScreen(false);
       else if (discord?.handleEscape()) return;
@@ -3204,36 +3527,23 @@ function handlePortalUrlNavigation() {
   }
 }
 
-async function syncCurrentAccountWithServer(mode = 'sync', errorEl = null) {
-  if (!state.currentUser) return true;
-  const account = getCurrentAccount();
-  if (!account) return true;
+async function restoreAuthenticatedUserSession() {
   try {
-    const res = await fetch('/api/site/users/sync', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        username: account.username,
-        displayName: account.displayName || account.username,
-        bio: account.bio || '',
-        avatar: account.avatar || '',
-        mode,
-      }),
-    });
+    const res = await authFetch('/api/auth/session');
+    if (!res.ok) return;
     const data = await res.json().catch(() => ({}));
-    if (!res.ok || data.ok === false) {
-      if (errorEl) {
-        errorEl.textContent = data.error || 'Account registration blocked by server settings.';
-        errorEl.classList.remove('hidden');
-      }
-      return false;
+    if (data?.authenticated && data.user?.username) {
+      authSessionToken = typeof data.token === 'string' ? data.token : null;
+      state.currentUser = data.user.username;
+      state.siteState.userStatus = data.userStatus || null;
+      mergeServerAccount(data.user, { overwriteLists: true });
+      loadUserData();
+    } else {
+      authSessionToken = null;
+      state.currentUser = null;
     }
-    if (data.user) {
-      state.siteState.userStatus = data.user;
-    }
-    return true;
   } catch {
-    return true;
+    // Keep guest state if server unreachable
   }
 }
 
@@ -3320,9 +3630,12 @@ async function refreshSiteState(trackVisit = false) {
   try {
     const q = new URLSearchParams();
     if (trackVisit) q.set('trackVisit', '1');
-    if (state.currentUser) q.set('username', state.currentUser);
     const res = await fetch(`/api/site/state?${q.toString()}`, {
-      headers: { ...(admin?.getAuthHeaders?.() || {}) },
+      credentials: 'same-origin',
+      headers: {
+        ...getUserAuthHeaders(),
+        ...(admin?.getAuthHeaders?.() || {}),
+      },
       cache: 'no-store',
     });
     if (!res.ok) return;
@@ -3367,9 +3680,8 @@ async function submitReportForm(e) {
   els.reportFormError?.classList.add('hidden');
   els.reportFormSuccess?.classList.add('hidden');
   try {
-    const res = await fetch('/api/site/reports', {
+    const res = await authFetch('/api/site/reports', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         reporterUsername: state.currentUser || 'Guest',
         targetType: els.reportTargetTypeInput?.value || 'OTHER',
@@ -3396,9 +3708,8 @@ async function submitBanAppealForm(e) {
   els.banAppealError?.classList.add('hidden');
   els.banAppealSuccess?.classList.add('hidden');
   try {
-    const res = await fetch('/api/site/appeals', {
+    const res = await authFetch('/api/site/appeals', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         username: state.currentUser || '',
         message: els.banAppealMessageInput?.value.trim() || '',
@@ -3434,18 +3745,12 @@ function getChatRestrictionReason() {
 }
 
 async function init() {
+  sanitizeLegacyAccountsStorage();
   state.customGames = readJson(STORAGE_CUSTOM, []);
   state.requests = readJson(STORAGE_REQUESTS, []);
   const savedUtils = readJson(STORAGE_UTILS, null);
   if (savedUtils && typeof savedUtils === 'object') {
     state.utilities = { ...state.utilities, ...savedUtils };
-  }
-  const savedSession = localStorage.getItem(STORAGE_SESSION);
-  if (savedSession) {
-    const accounts = getAccounts();
-    if (accounts[savedSession.toLowerCase()]) {
-      state.currentUser = accounts[savedSession.toLowerCase()].username;
-    }
   }
   loadUserData();
   applyTabCloak();
@@ -3483,6 +3788,12 @@ async function init() {
   });
   bindEvents();
   initArenaDecorations();
+
+  await Promise.all([
+    restoreAuthenticatedUserSession(),
+    admin?.restoreSession?.(),
+  ]);
+
   handlePortalUrlNavigation();
 
   try {
@@ -3495,21 +3806,23 @@ async function init() {
     console.warn('Loaded built-in game catalog fallback:', err);
   }
 
-  await syncCurrentAccountWithServer('sync');
   await refreshSiteState(true);
+  if (state.currentUser) {
+    fetchDirectoryPlayers();
+  }
 
   window.setInterval(() => {
     if (state.currentUser) {
-      fetch('/api/site/heartbeat', {
+      authFetch('/api/site/heartbeat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: state.currentUser }),
+        body: JSON.stringify({}),
       }).catch(() => {});
     }
     refreshSiteState(false);
   }, 45000);
 
   renderGamesGrid();
+  chessArena?.onAuthChanged?.();
   observeReveals(document);
 }
 

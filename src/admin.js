@@ -50,12 +50,14 @@ export function createAdminModule(deps) {
     confirmProceedBtn: document.getElementById('adminConfirmProceedBtn'),
   };
 
+  let mobileNavOpen = false;
+
   function getAuthHeaders() {
     return adminToken ? { Authorization: `Bearer ${adminToken}` } : {};
   }
 
   function isAuthenticated() {
-    return Boolean(adminToken && adminSession);
+    return Boolean(adminSession);
   }
 
   function rankLabel(rank) {
@@ -115,8 +117,10 @@ export function createAdminModule(deps) {
   async function apiFetch(path, options = {}) {
     const res = await fetch(path, {
       ...options,
+      credentials: 'same-origin',
       headers: {
         'Content-Type': 'application/json',
+        'X-Requested-With': 'ChickenDuck',
         ...getAuthHeaders(),
         ...(options.headers || {}),
       },
@@ -345,13 +349,17 @@ export function createAdminModule(deps) {
     }
     const isCompact = adminSession.dashboardConfig?.layoutDensity === 'compact';
     els.workspaceSlot.classList.toggle('is-compact', isCompact);
+    els.workspaceSlot.classList.toggle('is-mobile-nav-open', mobileNavOpen);
 
     const unread = Number(adminSession.unreadNotifications) || 0;
 
     els.workspaceSlot.innerHTML = `
-      <aside class="admin-sidebar" aria-label="Administration Navigation">
+      <aside class="admin-sidebar" id="adminSidebar" aria-label="Administration Navigation">
         <div class="admin-brand-block">
-          <div class="admin-brand-kicker">ChickenDuck Server OS</div>
+          <div class="admin-sidebar-head-row">
+            <div class="admin-brand-kicker">ChickenDuck Server OS</div>
+            <button type="button" class="btn-ghost btn-xs admin-mobile-close-btn" id="adminMobileNavCloseBtn" aria-label="Close navigation menu">Close</button>
+          </div>
           <h2 class="admin-brand-title">Command Center</h2>
           <div class="admin-identity-card">
             ${rankBadgeHtml(adminSession.rank)}
@@ -380,9 +388,21 @@ export function createAdminModule(deps) {
 
       <div class="admin-main-col">
         <header class="admin-topbar">
-          <div>
-            <p class="admin-topbar-kicker">${escapeHtml(rankLabel(adminSession.rank))} WORKSPACE</p>
-            <h1 class="admin-topbar-title" id="adminViewTitle">Dashboard</h1>
+          <div class="admin-topbar-left">
+            <button
+              type="button"
+              class="btn-secondary btn-xs admin-mobile-nav-btn"
+              id="adminMobileNavToggleBtn"
+              aria-label="Open admin navigation"
+              aria-expanded="${mobileNavOpen ? 'true' : 'false'}"
+              aria-controls="adminSidebar"
+            >
+              ☰ Menu
+            </button>
+            <div>
+              <p class="admin-topbar-kicker">${escapeHtml(rankLabel(adminSession.rank))} WORKSPACE</p>
+              <h1 class="admin-topbar-title" id="adminViewTitle">Dashboard</h1>
+            </div>
           </div>
 
           <div class="admin-topbar-actions">
@@ -407,15 +427,30 @@ export function createAdminModule(deps) {
       btn.addEventListener('click', () => {
         activeSection = btn.dataset.adminSection;
         notifOpen = false;
+        mobileNavOpen = false;
         renderShellLayout();
         loadActiveSection();
       });
     });
 
+    document.getElementById('adminMobileNavToggleBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      mobileNavOpen = !mobileNavOpen;
+      els.workspaceSlot.classList.toggle('is-mobile-nav-open', mobileNavOpen);
+      e.currentTarget.setAttribute('aria-expanded', mobileNavOpen ? 'true' : 'false');
+    });
+    document.getElementById('adminMobileNavCloseBtn')?.addEventListener('click', () => {
+      mobileNavOpen = false;
+      els.workspaceSlot.classList.remove('is-mobile-nav-open');
+    });
+
     document.getElementById('adminBackToSiteBtn')?.addEventListener('click', () => closePortal());
     document.getElementById('adminSignOutBtn')?.addEventListener('click', () => signOut());
     document.getElementById('adminRefreshBtn')?.addEventListener('click', () => loadActiveSection());
-    document.getElementById('adminNotifToggleBtn')?.addEventListener('click', () => toggleNotificationsDrawer());
+    document.getElementById('adminNotifToggleBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleNotificationsDrawer();
+    });
   }
 
   function showToast(msg, isError = false) {
@@ -666,7 +701,7 @@ export function createAdminModule(deps) {
                           <td>
                             <div class="admin-user-cell">
                               <strong>${escapeHtml(u.display_name || u.username)}</strong>
-                              <small>@${escapeHtml(u.username)} · <code>${escapeHtml(u.id)}</code></small>
+                              <small>@${escapeHtml(u.username)}${u.email ? ` · ${escapeHtml(u.email)}` : ''} · <code>${escapeHtml(u.id)}</code></small>
                             </div>
                           </td>
                           <td>
@@ -729,6 +764,7 @@ export function createAdminModule(deps) {
             </div>
             <div class="admin-detail-grid">
               <div><strong>User ID:</strong> <code>${escapeHtml(u.id)}</code></div>
+              <div><strong>Email:</strong> ${escapeHtml(u.email || 'Not set')}</div>
               <div><strong>Joined:</strong> ${formatDateTime(u.created_at)}</div>
               <div><strong>Last Active:</strong> ${formatDateTime(u.last_active_at)}</div>
               <div><strong>Games Played:</strong> ${u.games_played}</div>
@@ -1842,14 +1878,49 @@ export function createAdminModule(deps) {
     await onSiteStateChanged?.();
   }
 
+  async function restoreSession() {
+    try {
+      const res = await fetch('/api/admin/session/status', {
+        credentials: 'same-origin',
+        headers: {
+          'X-Requested-With': 'ChickenDuck',
+          ...getAuthHeaders(),
+        },
+        cache: 'no-store',
+      });
+      if (!res.ok) return false;
+      const data = await res.json().catch(() => ({}));
+      if (data?.authenticated && data.session) {
+        adminToken = typeof data.token === 'string' ? data.token : null;
+        adminSession = data.session;
+        startSessionPolling();
+        return true;
+      }
+      adminToken = null;
+      adminSession = null;
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
   async function signOut() {
     try {
-      if (adminToken) {
-        await fetch('/api/admin/logout', { method: 'POST', headers: getAuthHeaders() });
-      }
+      await fetch('/api/admin/logout', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'ChickenDuck',
+          ...getAuthHeaders(),
+        },
+        body: JSON.stringify({}),
+      });
     } catch {
       // Ignore network errors during logout
     }
+    mobileNavOpen = false;
+    notifOpen = false;
     handleLockedSession('');
     await onSiteStateChanged?.();
   }
@@ -1870,6 +1941,8 @@ export function createAdminModule(deps) {
 
   function closePortal() {
     isOpen = false;
+    mobileNavOpen = false;
+    notifOpen = false;
     els.overlay?.classList.add('hidden');
   }
 
@@ -1877,6 +1950,27 @@ export function createAdminModule(deps) {
     els.closePortalBtn?.addEventListener('click', closePortal);
     els.authTabOwner?.addEventListener('click', () => setAuthTab('owner'));
     els.authTabStaff?.addEventListener('click', () => setAuthTab('staff'));
+
+    document.addEventListener('click', (e) => {
+      const target = e.target;
+      if (!(target instanceof Node)) return;
+      if (notifOpen) {
+        const drawer = document.getElementById('adminNotifDrawer');
+        const toggleBtn = document.getElementById('adminNotifToggleBtn');
+        if (drawer && !drawer.contains(target) && !toggleBtn?.contains(target)) {
+          notifOpen = false;
+          drawer.classList.add('hidden');
+        }
+      }
+      if (mobileNavOpen) {
+        const sidebar = document.getElementById('adminSidebar');
+        const toggleBtn = document.getElementById('adminMobileNavToggleBtn');
+        if (sidebar && !sidebar.contains(target) && !toggleBtn?.contains(target)) {
+          mobileNavOpen = false;
+          els.workspaceSlot?.classList.remove('is-mobile-nav-open');
+        }
+      }
+    });
 
     els.toggleOwnerCodeBtn?.addEventListener('click', () => {
       if (!els.ownerCodeInput) return;
@@ -1943,12 +2037,23 @@ export function createAdminModule(deps) {
   return {
     openPortal,
     closePortal,
+    restoreSession,
     isOpen: () => isOpen,
     isAuthenticated,
     getAuthHeaders,
     handleEscape: () => {
       if (!els.confirmModal?.classList.contains('hidden')) {
         els.confirmCancelBtn?.click();
+        return true;
+      }
+      if (notifOpen) {
+        notifOpen = false;
+        document.getElementById('adminNotifDrawer')?.classList.add('hidden');
+        return true;
+      }
+      if (mobileNavOpen) {
+        mobileNavOpen = false;
+        els.workspaceSlot?.classList.remove('is-mobile-nav-open');
         return true;
       }
       if (isOpen) {

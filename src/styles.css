@@ -132,9 +132,9 @@ textarea {
 .site-header {
   position: sticky;
   top: 0;
-  z-index: 12;
+  z-index: 40;
   width: 100%;
-  background: linear-gradient(180deg, rgba(24, 25, 34, 0.9) 0%, rgba(9, 9, 13, 0.9) 55%, rgba(14, 14, 20, 0.92) 100%);
+  background: linear-gradient(180deg, rgba(24, 25, 34, 0.94) 0%, rgba(9, 9, 13, 0.94) 55%, rgba(14, 14, 20, 0.96) 100%);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid rgba(255, 42, 74, 0.55);
@@ -146,7 +146,7 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 16px;
 }
 
 .site-header::before {
@@ -192,7 +192,7 @@ textarea {
 .site-nav {
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: clamp(12px, 1.3vw, 20px);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -205,7 +205,7 @@ textarea {
   background: none;
   border: none;
   padding: 8px 2px;
-  font-size: 0.9125rem;
+  font-size: 0.9rem;
   font-weight: 600;
   color: var(--text-muted);
   text-decoration: none;
@@ -243,11 +243,138 @@ textarea {
 }
 
 .header-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   flex-shrink: 0;
+}
+
+.mobile-nav-toggle {
+  display: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 13px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(160deg, #242632 0%, #12131a 100%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.2s var(--ease-settle), box-shadow 0.2s var(--ease-settle);
+}
+
+.mobile-nav-toggle:hover,
+.mobile-nav-toggle[aria-expanded='true'] {
+  border-color: rgba(255, 42, 74, 0.8);
+  box-shadow: 0 0 16px -4px rgba(255, 30, 60, 0.65);
+}
+
+.mobile-nav-toggle-bars {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.header-account-wrap {
+  position: relative;
 }
 
 .header-auth-btn {
   gap: 8px;
+}
+
+.header-auth-chevron {
+  font-size: 0.72rem;
+  opacity: 0.85;
+  transition: transform 0.18s var(--ease-settle);
+}
+
+.header-auth-btn[aria-expanded='true'] .header-auth-chevron {
+  transform: rotate(180deg);
+}
+
+.header-account-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  width: 236px;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  background:
+    linear-gradient(165deg, rgba(24, 25, 34, 0.98) 0%, rgba(9, 9, 14, 0.99) 100%) padding-box,
+    var(--chrome-rim) border-box;
+  border: 1px solid transparent;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.24),
+    0 22px 48px rgba(0, 0, 0, 0.88),
+    0 0 28px -10px rgba(255, 30, 60, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  z-index: 60;
+}
+
+.header-account-menu-head {
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  margin-bottom: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.header-account-menu-head strong {
+  font-size: 0.9rem;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header-account-menu-head small {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header-account-menu-item {
+  width: 100%;
+  text-align: left;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.header-account-menu-item:hover {
+  background: rgba(255, 36, 70, 0.16);
+  border-color: rgba(255, 42, 74, 0.35);
+  color: #ffffff;
+}
+
+.header-account-menu-item.is-danger {
+  color: #ff8ea1;
+}
+
+.header-account-menu-item.is-danger:hover {
+  background: rgba(255, 30, 60, 0.25);
+  color: #ffffff;
+}
+
+.header-account-menu-sep {
+  height: 1px;
+  margin: 4px 2px;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .header-avatar {
@@ -477,6 +604,11 @@ textarea {
   border: 1px solid rgba(255, 255, 255, 0.85);
   transform: translate(-50%, -50%) rotate(45deg);
   box-shadow: 0 0 16px rgba(255, 30, 60, 0.95), 0 0 6px rgba(255, 255, 255, 0.75);
+}
+
+.main-shell.is-chess-active .arena-divider,
+.main-shell.is-player-active .arena-divider {
+  display: none;
 }
 
 /* Account Sign-In & Chrome Neon Red Hero */
@@ -2071,6 +2203,40 @@ textarea {
   resize: vertical;
 }
 
+.password-field-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.password-field-wrap input {
+  padding-right: 74px;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.3;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.password-toggle-btn:hover {
+  background: rgba(255, 36, 70, 0.22);
+  border-color: rgba(255, 42, 74, 0.65);
+  color: #ffffff;
+}
+
 .form-error {
   color: var(--danger);
   font-size: 0.8125rem;
@@ -2810,12 +2976,12 @@ textarea {
 
 /* Discord-style Messaging Workspace */
 .dc-backdrop {
-  z-index: 78;
+  z-index: 90;
   padding: 16px;
 }
 
 .dc-submodal-backdrop {
-  z-index: 92;
+  z-index: 95;
 }
 
 .dc-app-shell {
@@ -4366,6 +4532,65 @@ textarea {
   }
 }
 
+@media (max-width: 1120px) {
+  .site-header {
+    padding: 12px 16px;
+    gap: 12px;
+  }
+
+  .mobile-nav-toggle {
+    display: inline-flex;
+  }
+
+  .site-nav {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 16px;
+    right: 16px;
+    max-height: 75vh;
+    overflow-y: auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 12px;
+    border-radius: var(--radius-md);
+    background:
+      linear-gradient(165deg, rgba(22, 23, 32, 0.98) 0%, rgba(9, 9, 14, 0.99) 100%) padding-box,
+      var(--chrome-rim) border-box;
+    border: 1px solid transparent;
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.2),
+      0 24px 56px rgba(0, 0, 0, 0.9),
+      0 0 28px -10px rgba(255, 30, 60, 0.6);
+    z-index: 55;
+  }
+
+  .site-nav.is-mobile-open {
+    display: flex;
+  }
+
+  .site-nav .nav-link {
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 0.94rem;
+  }
+
+  .site-nav .nav-link:hover {
+    background: rgba(255, 36, 70, 0.14);
+  }
+
+  .site-nav .nav-link.is-active {
+    background: rgba(255, 30, 60, 0.18);
+  }
+
+  .site-nav .nav-link.is-active::after {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   .arena-backdrop-layer,
   .arena-streaks-layer,
@@ -4387,18 +4612,8 @@ textarea {
     grid-template-columns: 1fr;
   }
 
-  .site-header {
-    padding: 12px 16px;
-    gap: 10px 16px;
-    flex-wrap: wrap;
-  }
-
-  .site-nav {
-    order: 3;
-    width: 100%;
-    gap: 16px;
-    padding-top: 8px;
-    border-top: 1px solid var(--border-hairline);
+  .mobile-nav-toggle-text {
+    display: none;
   }
 
   .main-shell {
@@ -4691,6 +4906,7 @@ textarea {
 
 /* Workspace Shell */
 .admin-workspace {
+  position: relative;
   width: min(1440px, 100%);
   height: min(92vh, 920px);
   border-radius: 18px;
@@ -4714,6 +4930,18 @@ textarea {
   padding: 20px 16px;
   gap: 16px;
   overflow-y: auto;
+}
+
+.admin-sidebar-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-mobile-close-btn,
+.admin-mobile-nav-btn {
+  display: none;
 }
 
 .admin-brand-kicker {
@@ -4817,6 +5045,13 @@ textarea {
   padding: 16px 24px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(8, 8, 13, 0.9);
+}
+
+.admin-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
 .admin-topbar-kicker {
@@ -5393,19 +5628,29 @@ textarea {
     height: 94vh;
   }
 
+  .admin-mobile-nav-btn,
+  .admin-mobile-close-btn {
+    display: inline-flex;
+  }
+
   .admin-sidebar {
-    border-right: none;
-    border-bottom: 1px solid rgba(255, 40, 74, 0.28);
-    max-height: 220px;
+    display: none;
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: min(290px, 85vw);
+    max-height: none;
+    z-index: 50;
+    border-right: 1.5px solid rgba(255, 42, 74, 0.55);
+    border-bottom: none;
+    box-shadow: 18px 0 48px rgba(0, 0, 0, 0.88);
   }
 
-  .admin-nav-list {
-    flex-direction: row;
-    flex-wrap: wrap;
+  .admin-workspace.is-mobile-nav-open .admin-sidebar {
+    display: flex;
   }
 
-  .admin-nav-item {
-    width: auto;
+  .admin-topbar {
+    padding: 14px 16px;
   }
 
   .admin-two-col {

@@ -2029,6 +2029,18 @@ export function createDiscordModule(deps) {
         closeGroupCreateModal();
         return true;
       }
+      if (!dom.dcEmojiPicker.classList.contains('hidden')) {
+        dom.dcEmojiPicker.classList.add('hidden');
+        return true;
+      }
+      if (!dom.dcAttachPopover.classList.contains('hidden')) {
+        dom.dcAttachPopover.classList.add('hidden');
+        return true;
+      }
+      if (dom.dcAppShell.classList.contains('mobile-sidebar-open')) {
+        dom.dcAppShell.classList.remove('mobile-sidebar-open');
+        return true;
+      }
       if (dcState.isOpen) {
         closeWorkspace();
         return true;
