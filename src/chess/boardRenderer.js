@@ -1,4 +1,4 @@
-import { Chess } from 'chess.js';
+import { Chess } from '../vendor/chess.js';
 import { renderChessPieceHtml } from './pieceStyles.js';
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];

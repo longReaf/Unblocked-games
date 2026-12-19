@@ -63,7 +63,7 @@ const FALLBACK_CATALOG_GAMES = [
     category: 'Arcade',
     controls: 'Arrow Keys / WASD',
     description: 'Fast-paced stickman parkour platformer packed with deadly traps, wall jumps, zip lines, and precision obstacle acts.',
-    coverImage: '/assets/aistudio/image_d5adc354.png',
+    coverImage: './assets/aistudio/image_d5adc354.png',
     aspectRatio: '16/10',
     featured: false,
     iframe: '<iframe id="innerFrame" name="innerFrame" sandbox="allow-scripts allow-popups allow-forms allow-same-origin allow-popups-to-escape-sandbox allow-downloads allow-storage-access-by-user-activation" frameborder="0" allowfullscreen="" src="https://rb.gy/xbk9nq" style="overflow: auto;"></iframe>',
@@ -74,7 +74,7 @@ const FALLBACK_CATALOG_GAMES = [
     category: 'Arcade',
     controls: 'Space / Click / Tap',
     description: 'Classic one-tap arcade flyer where you time every flap to thread between endless green pipes and chase a new high score.',
-    coverImage: '/assets/aistudio/image_f174ab99.png',
+    coverImage: './assets/aistudio/image_f174ab99.png',
     aspectRatio: '16/10',
     featured: false,
     iframe: '<iframe id="iframehtml5" width="100%" height="700" frameborder="0" border="0" scrolling="no" class="iframe-default" allowfullscreen="true" src="https://flappybird.gg/game"></iframe>',
@@ -85,7 +85,7 @@ const FALLBACK_CATALOG_GAMES = [
     category: 'Classic',
     controls: 'Mouse + Hotkeys',
     description: 'Iconic tower defense strategy game where you place and upgrade Dart Monkeys, Super Monkeys, and turrets to pop waves of Bloons.',
-    coverImage: '/assets/aistudio/image_52bad5df.png',
+    coverImage: './assets/aistudio/image_52bad5df.png',
     aspectRatio: '4/3',
     featured: false,
     iframe: '<iframe id="ruffle_embed" scrolling="no" mozallowfullscreen="true" msallowfullscreen="true" webkitallowfullscreen="true" allowfullscreen="true" allowtransparency="true" allow="autoplay; clipboard-read; clipboard-write; fullscreen *; microphone; camera; midi" frameborder="0" style="width: 800px; height: 620px; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; overflow: hidden;" src="https://uploads.ungrounded.net/ruffle_wrapper/ruffleembed.html?v=1.2.4&amp;browsermode=default&amp;props=%7B%22ruffle%22%3A%22%2Fruffle_wrapper%2Flib%2Fruffle.js%3F1797074989%22%2C%22public_path%22%3A%22%2Fruffle_wrapper%2Flib%2F%22%2C%22swf%22%3A%22https%3A%2F%2Fuploads.ungrounded.net%2F610000%2F610995_btd5.swf%3F1726310975%22%2C%22vars%22%3A%7B%22NewgroundsAPI_PublisherID%22%3A1%2C%22NewgroundsAPI_SandboxID%22%3A%226b2220f5a86a4%22%2C%22NewgroundsAPI_SessionID%22%3A%22%22%2C%22NewgroundsAPI_UserName%22%3A%22%26lt%3Bdeleted%26gt%3B%22%2C%22NewgroundsAPI_UserID%22%3A0%2C%22ng_username%22%3A%22%26lt%3Bdeleted%26gt%3B%22%7D%2C%22width%22%3A800%2C%22height%22%3A620%2C%22icon%22%3A%22https%3A%2F%2Fpicon.ngfiles.com%2F610000%2Fflash_610995_card.webp%3Ff1726310979%22%2C%22warnOnUnsupportedContent%22%3Afalse%2C%22external%22%3A%22%2Fruffle_wrapper%2Fexternal%2Fruffle-external-input.js%3F1797355994%22%7D"></iframe>',
@@ -96,7 +96,7 @@ const FALLBACK_CATALOG_GAMES = [
     category: 'Action',
     controls: 'WASD + Mouse',
     description: '3D first-person arena shooter starring an armed chicken battling across sandbox maps with custom weapons and vehicles.',
-    coverImage: '/assets/aistudio/image_15aced2e.png',
+    coverImage: './assets/aistudio/image_15aced2e.png',
     aspectRatio: '16/10',
     featured: false,
     iframe: '<iframe src="https://play-prod.struckd.com/api/v1/games/game/4628fa94-71d8-427b-8d48-2b7e470421e2/build/latest/frame" class="_9mmMoW_iframe" allow="autoplay; xr-spatial-tracking; cross-origin-isolated" allowfullscreen="" title="Chicken Gun"></iframe>',
@@ -107,7 +107,7 @@ const FALLBACK_CATALOG_GAMES = [
     category: 'Action',
     controls: 'W / E / R · I / O / P',
     description: 'Chaotic 2-player physics racer and rooftop shootout where you jump, grab weapons, and battle rivals to reach the getaway vehicle first.',
-    coverImage: '/assets/aistudio/image_8e4ec4e8.png',
+    coverImage: './assets/aistudio/image_8e4ec4e8.png',
     aspectRatio: '16/10',
     featured: false,
     iframe: '<iframe id="innerFrame" name="innerFrame" sandbox="allow-scripts allow-popups allow-forms allow-same-origin allow-popups-to-escape-sandbox allow-downloads allow-storage-access-by-user-activation" frameborder="0" allowfullscreen="" src="https://rb.gy/thrdxd" style="overflow: auto;"></iframe>',
@@ -118,7 +118,7 @@ const FALLBACK_CATALOG_GAMES = [
     category: 'Arcade',
     controls: 'Mouse + Click / Space',
     description: 'Fast-paced multiplayer .io arena where you gobble cookies, water, and smaller biters to evolve into the biggest creature on the grid.',
-    coverImage: '/assets/aistudio/image_1f709dc4.png',
+    coverImage: './assets/aistudio/image_1f709dc4.png',
     aspectRatio: '16/10',
     featured: false,
     iframe: '<iframe id="innerFrame" name="innerFrame" sandbox="allow-scripts allow-popups allow-forms allow-same-origin allow-popups-to-escape-sandbox allow-downloads allow-storage-access-by-user-activation" frameborder="0" allowfullscreen="" src="https://rb.gy/9knh0j" style="overflow: auto;"></iframe>',
@@ -129,12 +129,27 @@ const FALLBACK_CATALOG_GAMES = [
     category: 'Arcade',
     controls: 'Space / Up / Mouse',
     description: 'High-octane street drag racing showdown where you time every gear shift, fire nitro boost, and outrun rivals on neon-lit tracks.',
-    coverImage: '/assets/aistudio/image_168c87e0.png',
+    coverImage: './assets/aistudio/image_168c87e0.png',
     aspectRatio: '16/10',
     featured: false,
     iframe: '<iframe id="innerFrame" name="innerFrame" sandbox="allow-scripts allow-popups allow-forms allow-same-origin allow-popups-to-escape-sandbox allow-downloads allow-storage-access-by-user-activation" frameborder="0" allowfullscreen="" src="https://rb.gy/4pmze1" style="overflow: auto;"></iframe>',
   },
 ];
+
+function attachCoverImageFallback(img, rawSrc, onFinalError) {
+  const src = String(rawSrc || '').trim();
+  const normalized = src.startsWith('/assets/') ? `.${src}` : src;
+  let triedPublic = false;
+  img.src = normalized;
+  img.addEventListener('error', () => {
+    if (!triedPublic && normalized.startsWith('./assets/')) {
+      triedPublic = true;
+      img.src = `./public/${normalized.slice(2)}`;
+      return;
+    }
+    onFinalError();
+  });
+}
 
 function makeSvgIcon(bg, fg, letter) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="${bg}"/><text x="32" y="43" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="700" font-size="34" fill="${fg}">${letter}</text></svg>`;
@@ -786,10 +801,9 @@ function renderFeaturedSection() {
 
     if (spotlightGame.coverImage) {
       const img = document.createElement('img');
-      img.src = spotlightGame.coverImage;
       img.alt = `${spotlightGame.title} featured artwork`;
       img.setAttribute('referrerpolicy', 'no-referrer');
-      img.addEventListener('error', () => {
+      attachCoverImageFallback(img, spotlightGame.coverImage, () => {
         media.innerHTML = `<div class="game-thumb-fallback">${escapeHtml(spotlightGame.title)}</div>`;
       });
       media.appendChild(img);
@@ -938,11 +952,10 @@ function buildCompactLaneRow(game, badgeLabel) {
   thumb.className = 'lane-game-thumb';
   if (game.coverImage) {
     const img = document.createElement('img');
-    img.src = game.coverImage;
     img.alt = `${game.title} thumbnail`;
     img.loading = 'lazy';
     img.setAttribute('referrerpolicy', 'no-referrer');
-    img.addEventListener('error', () => {
+    attachCoverImageFallback(img, game.coverImage, () => {
       thumb.innerHTML = `<div class="game-thumb-fallback">${escapeHtml(game.title.slice(0, 12))}</div>`;
     });
     thumb.appendChild(img);
@@ -1142,11 +1155,10 @@ function renderGamesGrid() {
 
     if (game.coverImage) {
       const img = document.createElement('img');
-      img.src = game.coverImage;
       img.alt = `${game.title} game artwork`;
       img.loading = 'lazy';
       img.setAttribute('referrerpolicy', 'no-referrer');
-      img.addEventListener('error', () => {
+      attachCoverImageFallback(img, game.coverImage, () => {
         const existingFallback = thumb.querySelector('.game-thumb-fallback');
         if (!existingFallback) {
           img.remove();
@@ -1700,7 +1712,14 @@ async function processAuthSubmission({
       method: 'POST',
       body: JSON.stringify(payload),
     });
-    const data = await res.json().catch(() => ({}));
+    const contentType = res.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+    const data = isJson ? await res.json().catch(() => ({})) : {};
+    if (!res.ok && !isJson) {
+      errorEl.textContent = 'Accounts require the live backend server. Games still work in guest mode here.';
+      errorEl.classList.remove('hidden');
+      return;
+    }
     if (!res.ok || !data?.ok || !data?.user?.username) {
       errorEl.textContent = data?.error || (isSignup ? 'Unable to create account.' : 'Invalid username, email, or password.');
       errorEl.classList.remove('hidden');
@@ -3789,13 +3808,6 @@ async function init() {
   bindEvents();
   initArenaDecorations();
 
-  await Promise.all([
-    restoreAuthenticatedUserSession(),
-    admin?.restoreSession?.(),
-  ]);
-
-  handlePortalUrlNavigation();
-
   try {
     const response = await fetch('./games.json');
     if (!response.ok) throw new Error('Failed to load games.json');
@@ -3806,6 +3818,15 @@ async function init() {
     console.warn('Loaded built-in game catalog fallback:', err);
   }
 
+  renderGamesGrid();
+  observeReveals(document);
+
+  await Promise.all([
+    restoreAuthenticatedUserSession(),
+    admin?.restoreSession?.(),
+  ]);
+
+  handlePortalUrlNavigation();
   await refreshSiteState(true);
   if (state.currentUser) {
     fetchDirectoryPlayers();

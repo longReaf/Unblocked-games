@@ -1,4 +1,4 @@
-import { Chess } from 'chess.js';
+import { Chess } from '../vendor/chess.js';
 
 export const MOVE_CLASSIFICATIONS = {
   BRILLIANT: { key: 'BRILLIANT', label: 'BRILLIANT', badge: '!!', color: '#22d3ee' },
@@ -63,7 +63,7 @@ class StockfishWorkerClient {
     if (this.readyPromise) return this.readyPromise;
     this.readyPromise = new Promise((resolve, reject) => {
       try {
-        this.worker = new Worker('/vendor/stockfish/stockfish-19-lite-single.js');
+        this.worker = new Worker('./vendor/stockfish/stockfish-19-lite-single.js');
       } catch (err) {
         reject(err);
         return;

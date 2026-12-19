@@ -1,4 +1,4 @@
-import { Chess } from 'chess.js';
+import { Chess } from '../vendor/chess.js';
 import {
   BOARD_THEME_PRESETS,
   CHESS_OPENINGS,
